@@ -1,0 +1,293 @@
+{
+  "fs": 16000,
+  "duration_sec": 10.0,
+  "n_samples": 160000,
+  "core_count": 6,
+  "extended_count": 8,
+  "core_scenarios": [
+    {
+      "scenario": "S1_stationary_office",
+      "file": "data/scenarios/S1_stationary_office.npz",
+      "preview_wav": "results/audio_preview/S1_stationary_office_d.wav",
+      "size_bytes": 1496559,
+      "source_type": "secondary",
+      "snr_in_db": null,
+      "max_abs_x": 0.713106,
+      "max_abs_d": 0.9,
+      "rms_x": 0.19574,
+      "rms_d": 0.247007,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_ooffice_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S1_stationary_car",
+      "file": "data/scenarios/S1_stationary_car.npz",
+      "preview_wav": "results/audio_preview/S1_stationary_car_d.wav",
+      "size_bytes": 1994995,
+      "source_type": "secondary",
+      "snr_in_db": null,
+      "max_abs_x": 0.713648,
+      "max_abs_d": 0.9,
+      "rms_x": 0.084289,
+      "rms_d": 0.106307,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_tcar_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S2_transition_office_to_traffic",
+      "file": "data/scenarios/S2_transition_office_to_traffic.npz",
+      "preview_wav": "results/audio_preview/S2_transition_office_to_traffic_d.wav",
+      "size_bytes": 1620008,
+      "source_type": "secondary",
+      "snr_in_db": null,
+      "max_abs_x": 0.714417,
+      "max_abs_d": 0.9,
+      "rms_x": 0.106082,
+      "rms_d": 0.1338,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise_0_5s": "demand_ooffice_seg2.wav",
+        "noise_5_10s": "demand_straffic_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S3_impulsive_horn_speech",
+      "file": "data/scenarios/S3_impulsive_horn_speech.npz",
+      "preview_wav": "results/audio_preview/S3_impulsive_horn_speech_d.wav",
+      "size_bytes": 2536802,
+      "source_type": "secondary",
+      "snr_in_db": 0.0,
+      "max_abs_x": 0.338888,
+      "max_abs_d": 0.9,
+      "rms_x": 0.053187,
+      "rms_d": 0.093794,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_straffic_seg2.wav",
+        "impulsive": [
+          "esc50_car_horn_1.wav",
+          "esc50_car_horn_2.wav"
+        ],
+        "speech": "librispeech_male_1_spk6930.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S4_phase_error_base",
+      "file": "data/scenarios/S4_phase_error_base.npz",
+      "preview_wav": "results/audio_preview/S4_phase_error_base_d.wav",
+      "size_bytes": 2103348,
+      "source_type": "secondary",
+      "snr_in_db": null,
+      "max_abs_x": 0.713472,
+      "max_abs_d": 0.9,
+      "rms_x": 0.176123,
+      "rms_d": 0.222092,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_tcar_seg2.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S5_adc_stress_base",
+      "file": "data/scenarios/S5_adc_stress_base.npz",
+      "preview_wav": "results/audio_preview/S5_adc_stress_base_d.wav",
+      "size_bytes": 1576567,
+      "source_type": "secondary",
+      "snr_in_db": null,
+      "max_abs_x": 0.689325,
+      "max_abs_d": 0.9,
+      "rms_x": 0.115906,
+      "rms_d": 0.149696,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_pcafeter_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    }
+  ],
+  "extended_scenarios": [
+    {
+      "scenario": "S1_stationary_cafeteria",
+      "file": "data/scenarios_extended/S1_stationary_cafeteria.npz",
+      "preview_wav": "results/audio_preview/S1_stationary_cafeteria_d.wav",
+      "size_bytes": 1560553,
+      "source_type": "secondary_extended",
+      "snr_in_db": null,
+      "max_abs_x": 0.851253,
+      "max_abs_d": 0.9,
+      "rms_x": 0.151976,
+      "rms_d": 0.194734,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_pcafeter_seg2.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S1_stationary_traffic",
+      "file": "data/scenarios_extended/S1_stationary_traffic.npz",
+      "preview_wav": "results/audio_preview/S1_stationary_traffic_d.wav",
+      "size_bytes": 1781053,
+      "source_type": "secondary_extended",
+      "snr_in_db": null,
+      "max_abs_x": 0.717998,
+      "max_abs_d": 0.9,
+      "rms_x": 0.088119,
+      "rms_d": 0.11047,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_straffic_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S1_stationary_metro",
+      "file": "data/scenarios_extended/S1_stationary_metro.npz",
+      "preview_wav": "results/audio_preview/S1_stationary_metro_d.wav",
+      "size_bytes": 1946662,
+      "source_type": "secondary_extended",
+      "snr_in_db": null,
+      "max_abs_x": 0.715796,
+      "max_abs_d": 0.9,
+      "rms_x": 0.16859,
+      "rms_d": 0.213357,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_tmetro_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S1_stationary_meeting",
+      "file": "data/scenarios_extended/S1_stationary_meeting.npz",
+      "preview_wav": "results/audio_preview/S1_stationary_meeting_d.wav",
+      "size_bytes": 1476790,
+      "source_type": "secondary_extended",
+      "snr_in_db": null,
+      "max_abs_x": 0.66569,
+      "max_abs_d": 0.9,
+      "rms_x": 0.068489,
+      "rms_d": 0.091855,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_omeeting_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S1_stationary_bus",
+      "file": "data/scenarios_extended/S1_stationary_bus.npz",
+      "preview_wav": "results/audio_preview/S1_stationary_bus_d.wav",
+      "size_bytes": 2166401,
+      "source_type": "secondary_extended",
+      "snr_in_db": null,
+      "max_abs_x": 0.713071,
+      "max_abs_d": 0.9,
+      "rms_x": 0.178887,
+      "rms_d": 0.225735,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_tbus_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S1_reverb_long_office",
+      "file": "data/scenarios_extended/S1_reverb_long_office.npz",
+      "preview_wav": "results/audio_preview/S1_reverb_long_office_d.wav",
+      "size_bytes": 1499774,
+      "source_type": "secondary_extended",
+      "snr_in_db": null,
+      "max_abs_x": 0.9,
+      "max_abs_d": 0.315729,
+      "rms_x": 0.247041,
+      "rms_d": 0.061643,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_ooffice_seg1.wav",
+        "h_p_rir": "rir_long_1_h042_Hallway_ElementarySchool_4txts.wav",
+        "h_s_rir": "rir_long_2_h251_Hallway_MITCampus_1txts.wav"
+      }
+    },
+    {
+      "scenario": "S3_impulsive_siren_speech_female",
+      "file": "data/scenarios_extended/S3_impulsive_siren_speech_female.npz",
+      "preview_wav": "results/audio_preview/S3_impulsive_siren_speech_female_d.wav",
+      "size_bytes": 2638742,
+      "source_type": "secondary_extended",
+      "snr_in_db": 0.0,
+      "max_abs_x": 0.538716,
+      "max_abs_d": 0.9,
+      "rms_x": 0.075073,
+      "rms_d": 0.137236,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_straffic_seg2.wav",
+        "impulsive": [
+          "esc50_siren_1.wav",
+          "esc50_siren_2.wav"
+        ],
+        "speech": "librispeech_female_1_spk260.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "S3_impulsive_knock_speech_male",
+      "file": "data/scenarios_extended/S3_impulsive_knock_speech_male.npz",
+      "preview_wav": "results/audio_preview/S3_impulsive_knock_speech_male_d.wav",
+      "size_bytes": 2345580,
+      "source_type": "secondary_extended",
+      "snr_in_db": 0.0,
+      "max_abs_x": 0.421059,
+      "max_abs_d": 0.9,
+      "rms_x": 0.06525,
+      "rms_d": 0.116386,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "demand_ooffice_seg2.wav",
+        "impulsive": [
+          "esc50_door_wood_knock_1.wav",
+          "esc50_door_wood_knock_2.wav"
+        ],
+        "speech": "librispeech_male_2_spk1320.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    }
+  ]
+}

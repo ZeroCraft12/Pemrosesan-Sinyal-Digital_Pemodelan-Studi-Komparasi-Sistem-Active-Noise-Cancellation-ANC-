@@ -1,0 +1,15 @@
+# Virtual environments & Python caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Raw/extended datasets and large temporary previews (kept local, reproducible via scripts)
+data_raw/
+data/scenarios_extended/
+results/audio_preview/
+
+# Temporary & Office lock files
+*.tmp
+~$*.docx
