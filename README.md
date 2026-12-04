@@ -11,8 +11,8 @@
 | No | Nama Lengkap | NIM | Peran Teknis |
 | :-: | :--- | :--- | :--- |
 | 1 | **Fathan Faqrurozi** *(Ketua / Anggota 1)* | `2501554107` | *Data, Preprocessing, Acoustic Path & ADC Stress Engineer* |
-| 2 | **Muhammad Irfan Pratama** *(Anggota 2)* | `2501554135` | *Core DSP & Adaptive ANC Algorithm Developer* |
-| 3 | **Najwan Farhan Kusuma** *(Anggota 3)* | `2501554045` | *Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer* |
+| 2 | **Najwan Farhan Kusuma** *(Anggota 2)* | `2501554045` | *Core DSP & Adaptive ANC Algorithm Developer* |
+| 3 | **Muhammad Irfan Pratama** *(Anggota 3)* | `2501554135` | *Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer* |
 
 ---
 
@@ -22,8 +22,9 @@ PSD_UAS/
 ├── README.md
 ├── requirements.txt
 ├── config.py                       # Konstanta global (FS=16000, DURATION=10.0, SEED=42)
-├── data_raw/                       # Cache unduhan mentah (di-ignore Git)
+├── data_raw/                       # Cache unduhan mentah (di-ignore Git; arsip di Google Drive)
 ├── data/
+│   ├── LINK_DATA_RAW.txt           # Tautan Google Drive arsip data_raw/ & scenarios_extended/
 │   ├── secondary_curated/          # Dataset sekunder terkurasi (< 7.5 MB): noise/, speech/, rir/, manifest.json
 │   ├── primary/                    # Slot plug-in rekaman lokal (.wav) + README_RECORDING.md
 │   ├── scenarios/                  # Paket skenario uji standar S1-S5 (.npz) + scenarios_summary.json
@@ -81,6 +82,8 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 ```
 
 ### Menjalankan Pipeline Data & Verifikasi (Anggota 1)
+> **Arsip Dataset Mentah (`data_raw/` & `scenarios_extended/`):** File mentah berukuran besar (~830 MB Mode Extended) dikecualikan dari Git melalui `.gitignore`. Tautan arsip lengkap tersedia di [`data/LINK_DATA_RAW.txt`](data/LINK_DATA_RAW.txt) atau langsung melalui [Google Drive `data_raw/` Kelompok 10](https://drive.google.com/drive/folders/1SNF4-sMIj_Z1V7TTQYXt8c88asdmuIj1?usp=sharing).
+
 1. **Unduh & kurasi dataset sekunder** (DEMAND 16k, ESC-50, LibriSpeech `test.clean`, MIT RIR):
    ```powershell
    .\.venv\Scripts\python.exe experiments\download_datasets.py --mode extended

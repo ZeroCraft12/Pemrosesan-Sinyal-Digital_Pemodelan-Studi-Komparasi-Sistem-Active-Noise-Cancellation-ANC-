@@ -12,8 +12,8 @@ Dokumen ini adalah *single source of truth* (referensi induk menyeluruh) yang me
 * **Judul Proyek:** *Pemodelan & Studi Komparasi Sistem Active Noise Cancellation (ANC) Digital Berbasis Hybrid Subband & Robust VSS-FxLMS pada Bising Lingkungan Nyata*
 * **Anggota Kelompok & Peran Teknis:**
   1. **Fathan Faqrurozi (NIM Akhir: 107)** — *Data, Preprocessing, Acoustic Path & ADC Stress Engineer*
-  2. **Muhammad Irfan Pratama (NIM Akhir: 135)** — *Core DSP & Adaptive ANC Algorithm Developer*
-  3. **Najwan Farhan Kusuma (NIM Akhir: 045)** — *Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer*
+  2. **Najwan Farhan Kusuma (NIM Akhir: 045)** — *Core DSP & Adaptive ANC Algorithm Developer*
+  3. **Muhammad Irfan Pratama (NIM Akhir: 135)** — *Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer*
 * **Batas Pengumpulan Final:** Minggu, 13 Desember 2026 Pukul 23.59 WIB (SIDIA Pertemuan 16, GitHub, dan YouTube)
 * **Target *Code Freeze* Teknis:** 9 Desember 2026
 

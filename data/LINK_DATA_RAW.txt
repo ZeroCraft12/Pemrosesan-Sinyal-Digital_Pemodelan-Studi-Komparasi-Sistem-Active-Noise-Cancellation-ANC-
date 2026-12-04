@@ -1,0 +1,28 @@
+================================================================================
+TAUTAN ARSIP DATA MENTAH (data_raw/ & data/scenarios_extended/)
+Proyek UAS PSD — Kelompok 10 (S1 Sains Data, FMIPA UNESA)
+================================================================================
+
+URL Google Drive Resmi:
+https://drive.google.com/drive/folders/1SNF4-sMIj_Z1V7TTQYXt8c88asdmuIj1?usp=sharing
+
+Keterangan:
+Folder `data_raw/` (~830,7 MB Mode Extended: DEMAND 16k 7 lingkungan, ESC-50,
+LibriSpeech test.clean, dan MIT RIR 270 file) serta `data/scenarios_extended/`
+(~14,7 MB) dikecualikan dari repositori GitHub melalui `.gitignore` agar ukuran
+repositori tetap ringan (< 20 MB) dan cepat di-clone.
+
+Cara Memulihkan / Mengakses Data Mentah:
+1. Opsi A (Unduh Arsip Siap Pakai via Google Drive):
+   Buka tautan Google Drive di atas, lalu unduh dan ekstrak folder `data_raw/`
+   (dan opsional `data/scenarios_extended/`) ke root proyek `PSD_UAS/`.
+2. Opsi B (Reproduksi Otomatis dari Sumber Asli via Skrip):
+   Jalankan perintah berikut dari root proyek:
+     .\.venv\Scripts\python.exe experiments\download_datasets.py --mode extended
+     .\.venv\Scripts\python.exe experiments\build_scenarios.py --extended
+
+Catatan:
+Dataset sekunder terkurasi inti (`data/secondary_curated/`, 22 file WAV +
+manifest.json, ~4,74 MB) dan paket skenario inti (`data/scenarios/`, 6 file .npz
+S1-S5, ~10,81 MB) sudah tersimpan langsung di repositori GitHub ini.
+================================================================================

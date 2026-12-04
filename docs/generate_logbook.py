@@ -28,14 +28,23 @@ from pypdf import PdfReader
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DOCS_DIR = PROJECT_ROOT / "docs"
+ASSETS_DIR = DOCS_DIR / "assets"
 OUT_DOCX = DOCS_DIR / "Laporan_Logbook_Progress_PSD_ANC.docx"
 OUT_PDF = DOCS_DIR / "Laporan_Logbook_Progress_PSD_ANC.pdf"
+
+GDRIVE_RAW_URL = (
+    "https://drive.google.com/drive/folders/1SNF4-sMIj_Z1V7TTQYXt8c88asdmuIj1?usp=sharing"
+)
+GITHUB_REPO_URL = (
+    "https://github.com/ZeroCraft12/"
+    "Pemrosesan-Sinyal-Digital_Pemodelan-Studi-Komparasi-Sistem-Active-Noise-Cancellation-ANC-.git"
+)
 
 BLACK = RGBColor(0, 0, 0)
 FONT_NAME = "Times New Roman"
 USABLE_WIDTH_MM = 159.2  # A4 (210 mm) - 2 * 25.4 mm margins
 
-# Data faktual terverifikasi (diisi dari output aktual @data-engineer & @verifier)
+# Data faktual terverifikasi (diisi dari output aktual pipeline data & verifikasi)
 VERIFIED_FACTS: dict[str, object] = {
     "python_version": "3.12.13",
     "package_count": 104,
@@ -267,7 +276,13 @@ def add_table_caption(doc: Document, caption: str) -> None:
     set_run_black_tnr(r, 10.0, bold=True)
 
 
-def _set_cell_margins(cell, top_dxa: int = 70, bottom_dxa: int = 70, left_dxa: int = 100, right_dxa: int = 100) -> None:
+def _set_cell_margins(
+    cell,
+    top_dxa: int = 70,
+    bottom_dxa: int = 70,
+    left_dxa: int = 100,
+    right_dxa: int = 100,
+) -> None:
     tcPr = cell._tc.get_or_add_tcPr()
     tcMar = parse_xml(
         f'<w:tcMar {nsdecls("w")}>'
@@ -356,7 +371,6 @@ def add_monochrome_table(
     table.autofit = False
     _apply_table_borders_xml(table)
 
-    # Header row (row 0)
     hdr_row = table.rows[0]
     hdr_trPr = hdr_row._tr.get_or_add_trPr()
     hdr_trPr.append(parse_xml(f'<w:tblHeader {nsdecls("w")}/>'))
@@ -375,7 +389,6 @@ def add_monochrome_table(
             for hp in cell.paragraphs:
                 hp.paragraph_format.keep_with_next = True
 
-    # Data rows
     for r_idx, row_data in enumerate(rows):
         row = table.rows[r_idx + 1]
         trPr = row._tr.get_or_add_trPr()
@@ -388,14 +401,22 @@ def add_monochrome_table(
             c_align = col_aligns[c_idx] if col_aligns else WD_ALIGN_PARAGRAPH.LEFT
             _format_cell_text(cell, val, bold=False, align=c_align, size_pt=size_pt)
 
-    # Spasi kecil setelah tabel
     spacer = doc.add_paragraph()
     spacer.paragraph_format.space_before = Pt(0)
     spacer.paragraph_format.space_after = Pt(4)
 
 
-def add_photo_frame(doc: Document, caption_text: str) -> None:
-    """Bangun bingkai kotak foto lebar penuh (~6.2 cm) anti-pecah dengan caption di bawah."""
+def add_image_frame(
+    doc: Document,
+    image_path: Path,
+    caption_text: str,
+    width_cm: float | None = None,
+    height_cm: float | None = None,
+) -> None:
+    """Sematkan gambar dokumentasi dalam bingkai tabel monokrom anti-pecah."""
+    if not image_path.exists():
+        raise FileNotFoundError(f"Asset gambar dokumentasi tidak ditemukan: {image_path}")
+
     table = doc.add_table(rows=1, cols=1)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
@@ -405,13 +426,53 @@ def add_photo_frame(doc: Document, caption_text: str) -> None:
     trPr = row._tr.get_or_add_trPr()
     trPr.append(parse_xml(f'<w:tblHeader {nsdecls("w")}/>'))
     trPr.append(parse_xml(f'<w:cantSplit {nsdecls("w")}/>'))
-    height_dxa = int(6.2 * 567)  # 6.2 cm dalam twips
+
+    cell = row.cells[0]
+    cell.width = Mm(USABLE_WIDTH_MM)
+    cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+    _set_cell_margins(cell, top_dxa=90, bottom_dxa=90, left_dxa=90, right_dxa=90)
+    _set_cell_borders(cell, bottom_sz=4)
+
+    p = cell.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    r = p.add_run()
+    set_run_black_tnr(r, 10.0)
+    pic_kwargs: dict[str, object] = {}
+    if width_cm is not None:
+        pic_kwargs["width"] = Cm(width_cm)
+    if height_cm is not None:
+        pic_kwargs["height"] = Cm(height_cm)
+    r.add_picture(str(image_path), **pic_kwargs)
+
+    cap = doc.add_paragraph()
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cap.paragraph_format.space_before = Pt(3)
+    cap.paragraph_format.space_after = Pt(7)
+    cap.paragraph_format.keep_with_next = False
+    rc = cap.add_run(caption_text)
+    set_run_black_tnr(rc, 9.5, bold=True)
+
+
+def add_placeholder_frame(doc: Document, caption_text: str, height_cm: float = 4.6) -> None:
+    """Bangun bingkai kotak placeholder foto berbatas hitam tipis anti-pecah."""
+    table = doc.add_table(rows=1, cols=1)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    _apply_table_borders_xml(table)
+
+    row = table.rows[0]
+    trPr = row._tr.get_or_add_trPr()
+    trPr.append(parse_xml(f'<w:tblHeader {nsdecls("w")}/>'))
+    trPr.append(parse_xml(f'<w:cantSplit {nsdecls("w")}/>'))
+    height_dxa = int(height_cm * 567)
     trPr.append(parse_xml(f'<w:trHeight {nsdecls("w")} w:val="{height_dxa}" w:hRule="exact"/>'))
 
     cell = row.cells[0]
     cell.width = Mm(USABLE_WIDTH_MM)
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-    _set_cell_margins(cell, top_dxa=100, bottom_dxa=100, left_dxa=120, right_dxa=120)
+    _set_cell_margins(cell, top_dxa=90, bottom_dxa=90, left_dxa=120, right_dxa=120)
     _set_cell_borders(cell, bottom_sz=4)
 
     p = cell.paragraphs[0]
@@ -424,7 +485,7 @@ def add_photo_frame(doc: Document, caption_text: str) -> None:
     cap = doc.add_paragraph()
     cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
     cap.paragraph_format.space_before = Pt(3)
-    cap.paragraph_format.space_after = Pt(8)
+    cap.paragraph_format.space_after = Pt(7)
     cap.paragraph_format.keep_with_next = False
     rc = cap.add_run(caption_text)
     set_run_black_tnr(rc, 9.5, bold=True)
@@ -492,20 +553,21 @@ def add_kop_and_identity(doc: Document) -> None:
         [
             "Anggota 2",
             [
-                ("Muhammad Irfan Pratama (2501554135) - ", True, False),
+                ("Najwan Farhan Kusuma (2501554045) - ", True, False),
                 ("Core DSP & Adaptive ANC Algorithm Developer", False, True),
             ],
         ],
         [
             "Anggota 3",
             [
-                ("Najwan Farhan Kusuma (2501554045) - ", True, False),
+                ("Muhammad Irfan Pratama (2501554135) - ", True, False),
                 ("Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer", False, True),
             ],
         ],
+        ["Repositori GitHub", GITHUB_REPO_URL],
         [
-            "Repositori GitHub",
-            "https://github.com/ZeroCraft12/Pemrosesan-Sinyal-Digital_Pemodelan-Studi-Komparasi-Sistem-Active-Noise-Cancellation-ANC-.git",
+            "Tautan Data Mentah (Google Drive)",
+            f"{GDRIVE_RAW_URL} (referensi pada data/LINK_DATA_RAW.txt)",
         ],
         [
             "Periode & Tanggal Pelaporan",
@@ -517,7 +579,7 @@ def add_kop_and_identity(doc: Document) -> None:
         doc,
         headers=["Atribut Identitas", "Keterangan"],
         rows=id_rows,
-        col_widths_mm=[46.0, 113.2],
+        col_widths_mm=[48.0, 111.2],
         size_pt=9.5,
     )
 
@@ -542,7 +604,7 @@ def add_bab1(doc: Document) -> None:
     )
     add_body_para(
         doc,
-        "Agar ketiga anggota bekerja paralel tanpa saling menunggu sejak hari pertama, tim "
+        "Agar seluruh anggota tim dapat bekerja kolaboratif dan paralel sejak hari pertama, tim "
         "menetapkan tiga kontrak antarmuka bersama: Kontrak 1 mengatur struktur folder dan "
         "kepemilikan berkas berbasis konstanta config.py; Kontrak 2 mewajibkan setiap skenario "
         ".npz memuat delapan kunci standar (x, s, h_p, h_s, h_s_hat, d, fs, meta); dan Kontrak 3 "
@@ -560,7 +622,7 @@ def add_bab1(doc: Document) -> None:
             "model RIR P(z)/S(z), injeksi fasa 0-120 derajat, dan paket skenario .npz.",
         ],
         [
-            "Anggota 2\nMuhammad Irfan Pratama\nNIM 2501554135",
+            "Anggota 2\nNajwan Farhan Kusuma\nNIM 2501554045",
             "Core DSP & Adaptive ANC Algorithm Developer",
             "src/static_filters.py,\nsrc/adaptive_core.py,\nsrc/novel_anc.py,\n"
             "tests/test_algorithms.py",
@@ -568,7 +630,7 @@ def add_bab1(doc: Document) -> None:
             "serta 3-Band Subband-FxLMS dan Robust VSS-Leaky-FxLMS dengan return dict seragam.",
         ],
         [
-            "Anggota 3\nNajwan Farhan Kusuma\nNIM 2501554045",
+            "Anggota 3\nMuhammad Irfan Pratama\nNIM 2501554135",
             "Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer",
             "experiments/mock_engine.py,\nsrc/metrics.py,\nsrc/visualizer.py,\n"
             "experiments/run_benchmark.py,\napp/streamlit_app.py",
@@ -580,89 +642,94 @@ def add_bab1(doc: Document) -> None:
         doc,
         headers=["Anggota", "Peran Teknis", "Kepemilikan Modul", "Tanggung Jawab Antarmuka"],
         rows=role_rows,
-        col_widths_mm=[33.0, 32.0, 49.0, 45.2],
+        col_widths_mm=[32.5, 31.0, 51.5, 44.2],
         size_pt=9.0,
     )
 
 
 def add_bab2(doc: Document) -> None:
-    """Bab 2: Logbook Progress Kronologis."""
+    """Bab 2: Logbook Aktivitas Bersama Kelompok 10."""
     f = VERIFIED_FACTS
-    add_bab_heading(doc, "BAB 2. LOGBOOK PROGRESS KRONOLOGIS")
+    add_bab_heading(doc, "BAB 2. LOGBOOK AKTIVITAS BERSAMA KELOMPOK 10")
     add_body_para(
         doc,
-        "Tabel berikut mencatat kronologi capaian proyek sejak perumusan proposal pada 25 November "
-        "2026 hingga verifikasi jalur data, modul DSP inti, dan skenario uji pada 4 Desember 2026, "
-        "beserta rencana penyelesaian menuju Code Freeze 9 Desember 2026.",
+        "Tabel berikut mencatat kronologi aktivitas kolaboratif Kelompok 10 (Fathan, Najwan, "
+        "dan Irfan) sejak perumusan ide dan presentasi proposal pada 25 November 2026 hingga "
+        "capaian bersama pembangunan infrastruktur, kurasi dataset, modul pemrosesan sinyal, "
+        "dan verifikasi otomatis pada 4 Desember 2026, serta agenda lanjutan menuju Code Freeze "
+        "9 Desember 2026.",
     )
-    add_table_caption(doc, "Tabel 3. Logbook Kronologis Pelaksanaan Proyek UAS PSD")
+    add_table_caption(doc, "Tabel 3. Logbook Kronologis Aktivitas Kolaboratif Kelompok 10")
     dec4_detail = (
+        f"Kerja kelompok sinkronisasi repositori dan pengujian pipeline bersama tim:\n"
         f"1. Inisialisasi repositori GitHub (branch {f['git_branch']}, remote SSH terverifikasi), "
         f"environment .venv Python {f['python_version']} ({f['package_count']} paket terpasang), "
-        "config.py, dan panduan rekaman primer.\n"
-        f"2. Akuisisi hemat kuota Mode Extended selesai: cache mentah {f['data_raw_files']} berkas "
-        f"({f['data_raw_mb']:.3f} MB < 1,5 GB); dataset terkurasi inti di data/secondary_curated/ "
+        "config.py, dan panduan perekaman data primer.\n"
+        f"2. Akuisisi hemat kuota Mode Extended selesai: arsip data mentah {f['data_raw_files']} "
+        f"berkas ({f['data_raw_mb']:.3f} MB < 1,5 GB) diunggah ke Google Drive dan ditautkan "
+        f"melalui data/LINK_DATA_RAW.txt; dataset terkurasi inti di data/secondary_curated/ "
         f"berjumlah {f['curated_total_files']} berkas ({f['curated_noise_count']} klip noise, "
         f"{f['curated_speech_count']} klip speech, {f['curated_rir_count']} file RIR, dan "
         f"manifest.json; {f['curated_total_mb']:.3f} MB < batas 7,5 MB) plus "
         f"{f['extended_curated_count']} aset extended (total 40 berkas audio terkurasi).\n"
-        "3. Implementasi dan verifikasi src/audio_loader.py, src/adc_simulator.py, dan "
-        f"src/acoustic_paths.py (selisih konvolusi lfilter vs manual {f['convolve_diff']}; "
+        "3. Implementasi dan verifikasi bersama modul src/audio_loader.py, src/adc_simulator.py, "
+        f"dan src/acoustic_paths.py (selisih konvolusi lfilter vs manual {f['convolve_diff']}; "
         f"supresi aliasing 3 kHz -> 4 kHz sebesar {f['aliasing_suppression_db']} dB; "
         f"rasio aliasing S5 membaik {f['s5_aliasing_ratio']}).\n"
         f"4. Pembangkitan {f['scenarios_core_count']} skenario inti .npz "
-        f"({f['scenarios_core_mb']:.3f} MB; P1_primary_local.npz dilewati aman karena "
-        f"data/primary/ kosong) serta {f['scenarios_extended_count']} skenario extended "
-        f"({f['scenarios_extended_mb']:.3f} MB) dan {f['audio_preview_count']} audio preview WAV "
-        f"({f['audio_preview_mb']:.3f} MB).\n"
+        f"({f['scenarios_core_mb']:.3f} MB; P1_primary_local.npz dilewati aman saat "
+        f"data/primary/ masih kosong), {f['scenarios_extended_count']} skenario extended "
+        f"({f['scenarios_extended_mb']:.3f} MB), dan {f['audio_preview_count']} audio preview "
+        f"WAV ({f['audio_preview_mb']:.3f} MB).\n"
         f"5. Eksekusi notebook 01_anggota1_data_adc_acoustic.ipynb ({f['notebook_status']}) dan "
         f"pengujian otomatis ({f['pytest_summary']})."
     )
     chrono_rows: list[list[str | list[tuple[str, bool, bool]]]] = [
         [
             "25 November 2026",
-            "Perumusan Ide & Presentasi Proposal",
-            "Merumuskan konsep proyek ANC digital pada bising lingkungan nyata, menyusun serta "
-            "mempresentasikan Slide Proposal ANC.pdf (latar belakang bising dinamis vs filter statis, "
-            "prinsip interferensi destruktif 180 derajat, 4 fokus pengembangan, diagram alur kerja "
-            "5 tahap terintegrasi materi PSD), dan menyepakati pembagian peran awal tim.",
+            "Perumusan Ide & Presentasi Proposal Tim",
+            "Diskusi bersama merumuskan konsep proyek ANC digital pada bising lingkungan nyata, "
+            "menyusun dan mempresentasikan Slide Proposal ANC.pdf (latar belakang bising dinamis vs "
+            "filter statis, prinsip interferensi destruktif 180 derajat, 4 fokus pengembangan, serta "
+            "diagram alur kerja 5 tahap terintegrasi materi PSD), dan menyepakati peran awal tim.",
             "Selesai",
         ],
         [
             "2 Desember 2026",
-            "Finalisasi Blueprint Induk, Audit Dataset & Kontrak",
-            "Menyelesaikan Blueprint Induk (formulasi matematis LMS, NLMS, RLS, FxLMS, 3-Band "
-            "Subband-FxLMS, Robust VSS & Leaky-FxLMS, batas stabilitas fasa 90 derajat, dan "
-            "kuantisasi ADC), mengaudit 6 tautan dataset mentah dengan strategi Stratified Purposive "
-            "Sampling hemat kuota, serta menetapkan Kontrak Antarmuka 1 hingga 3.",
+            "Diskusi Blueprint Induk, Audit Dataset & Kontrak",
+            "Pertemuan tim di Ketintang, Surabaya untuk memfinalisasi Blueprint Induk (formulasi "
+            "matematis LMS, NLMS, RLS, FxLMS, 3-Band Subband-FxLMS, Robust VSS & Leaky-FxLMS, "
+            "batas stabilitas fasa 90 derajat, dan kuantisasi ADC), mengaudit 6 tautan dataset "
+            "mentah dengan strategi Stratified Purposive Sampling hemat kuota, serta menyepakati "
+            "Kontrak Antarmuka 1 hingga 3.",
             "Selesai",
         ],
         [
             "4 Desember 2026",
-            "Implementasi Infrastruktur, Akuisisi Data & Verifikasi Modul Anggota 1",
+            "Kerja Kelompok Repo, Akuisisi Data & Verifikasi Pipeline",
             dec4_detail,
             "Selesai",
         ],
         [
             "5 - 7 Desember 2026\n(Rencana)",
-            "Perekaman Data Primer & Sinkronisasi Modul Anggota 2-3",
-            "Mengambil 5 klip rekaman lokal di data/primary/ (3 bising lokal dan 2 ucapan bahasa "
-            "Indonesia), melakukan sinkronisasi modul filter adaptif Anggota 2 serta modul metrik "
-            "dan Streamlit Anggota 3 pada repositori utama.",
+            "Perekaman Data Primer & Penyelesaian Modul Algoritma-UI",
+            "Pengambilan bersama 5 klip rekaman lokal di data/primary/ (3 bising lokal dan 2 ucapan "
+            "bahasa Indonesia), dilanjutkan penyelesaian serta sinkronisasi modul algoritma adaptif, "
+            "metrik evaluasi, visualisasi, dan aplikasi Streamlit di repositori utama.",
             "[Belum Dilaksanakan]",
         ],
         [
             "8 - 9 Desember 2026\n(Rencana)",
             "Integrasi Penuh, Benchmark & Code Freeze",
-            "Menjalankan experiments/run_benchmark.py --include-primary pada seluruh skenario, "
-            "memverifikasi audio before-after dan grafik 300 DPI, melakukan Clean Clone Test, serta "
-            "menetapkan Code Freeze teknis pada 9 Desember 2026 malam.",
+            "Eksekusi bersama experiments/run_benchmark.py --include-primary pada seluruh skenario, "
+            "verifikasi audio before-after dan grafik 300 DPI, Clean Clone Test pada perangkat bersih, "
+            "serta penetapan Code Freeze teknis pada 9 Desember 2026 malam.",
             "[Belum Dilaksanakan]",
         ],
     ]
     add_monochrome_table(
         doc,
-        headers=["Tanggal", "Tahap / Fokus", "Rincian Aktivitas dan Hasil Teknis", "Status"],
+        headers=["Tanggal", "Tahap / Fokus", "Rincian Aktivitas dan Capaian Bersama Tim", "Status"],
         rows=chrono_rows,
         col_widths_mm=[28.0, 32.0, 77.2, 22.0],
         col_aligns=[
@@ -676,38 +743,36 @@ def add_bab2(doc: Document) -> None:
 
 
 def add_bab3(doc: Document) -> None:
-    """Bab 3: Rincian Tugas & Capaian Masing-Masing Anggota."""
+    """Bab 3: Ringkasan Progres Teknis dan Status Modul Proyek."""
     f = VERIFIED_FACTS
-    add_bab_heading(doc, "BAB 3. RINCIAN TUGAS DAN CAPAIAN MASING-MASING ANGGOTA")
+    add_bab_heading(doc, "BAB 3. RINGKASAN PROGRES TEKNIS DAN STATUS MODUL PROYEK")
 
-    # 3.1 Anggota 1
-    add_sub_heading(doc, "3.1 Anggota 1: Fathan Faqrurozi (NIM 2501554107)")
+    add_sub_heading(doc, "3.1 Komponen Teknis Terverifikasi per 4 Desember 2026")
     add_body_para(
         doc,
-        "Anggota 1 bertindak sebagai Ketua Kelompok serta Data, Preprocessing, Acoustic Path & "
-        "ADC Stress Engineer. Hingga 4 Desember 2026, seluruh komponen infrastruktur repositori, "
-        "akuisisi dataset sekunder, modul prapemrosesan, simulator ADC, pemodelan lintasan "
-        "akustik, dan pembangkitan skenario pengujian S1 hingga S5 telah selesai dan lulus uji "
-        "otomatis.",
+        "Hingga 4 Desember 2026, fondasi repositori, akuisisi dan kurasi dataset sekunder, "
+        "tiga modul DSP inti, pembangkit skenario pengujian, serta rangkaian uji otomatis "
+        "telah diselesaikan dan diverifikasi oleh tim dengan rincian sebagai berikut.",
     )
-    add_table_caption(doc, "Tabel 4. Capaian Teknis Terverifikasi Anggota 1 per 4 Desember 2026")
-    a1_rows: list[list[str | list[tuple[str, bool, bool]]]] = [
+    add_table_caption(doc, "Tabel 4. Capaian Komponen Teknis Terverifikasi per 4 Desember 2026")
+    verified_rows: list[list[str | list[tuple[str, bool, bool]]]] = [
         [
-            "Infrastruktur & Repo",
-            "config.py, .gitignore, requirements.txt, README.md, .venv",
+            "Infrastruktur, Repo & Arsip Data Mentah",
+            "config.py, .gitignore, requirements.txt, README.md, data/LINK_DATA_RAW.txt, .venv",
             f"Python {f['python_version']} ({f['package_count']} paket), branch {f['git_branch']}, "
-            "remote SSH terverifikasi.",
+            f"remote SSH terverifikasi; tautan Google Drive data mentah (~{f['data_raw_mb']:.1f} MB) "
+            "terdokumentasi di data/LINK_DATA_RAW.txt.",
         ],
         [
-            "Akuisisi Dataset Sekunder",
+            "Akuisisi & Kurasi Dataset Sekunder",
             "experiments/download_datasets.py, data/secondary_curated/, manifest.json",
             f"{f['curated_noise_count']} klip noise (8 DEMAND + 6 ESC-50), "
             f"{f['curated_speech_count']} klip speech LibriSpeech ({f['librispeech_f0_summary']}), "
             f"{f['curated_rir_count']} file MIT RIR ({f['rir_summary']}); total folder inti "
-            f"{f['curated_total_mb']:.2f} MB; plus {f['extended_curated_count']} aset extended.",
+            f"{f['curated_total_mb']:.3f} MB; plus {f['extended_curated_count']} aset extended.",
         ],
         [
-            "Loader & Standardisasi Audio",
+            "Modul Loader & Standardisasi Audio",
             "src/audio_loader.py",
             "Resampling 16 kHz, konversi mono, DC offset < 1e-12, puncak 0,9, loop crossfade 10 ms "
             "/ zero-pad, dan auto-scan data/primary/ dengan graceful fallback.",
@@ -735,148 +800,98 @@ def add_bab3(doc: Document) -> None:
             f"SNR_in S3 terverifikasi {f['s3_snr_db']} dB.",
         ],
         [
-            "Verifikasi & Notebook",
+            "Verifikasi Kontrak & Notebook",
             "tests/test_contracts.py,\ntests/test_anggota1.py,\nnotebooks/01_anggota1_data_adc_acoustic.ipynb",
             f"{f['pytest_summary']}; eksekusi notebook {f['notebook_status']}.",
         ],
     ]
     add_monochrome_table(
         doc,
-        headers=["Komponen", "Berkas Output Utama", "Hasil Angka & Status Verifikasi Nyata"],
-        rows=a1_rows,
-        col_widths_mm=[34.0, 58.0, 67.2],
+        headers=["Komponen Teknis", "Berkas Output Utama", "Hasil Angka & Status Verifikasi"],
+        rows=verified_rows,
+        col_widths_mm=[36.0, 56.0, 67.2],
         size_pt=9.0,
     )
-    add_body_para(
-        doc,
-        "Sisa tugas Anggota 1: (1) merekam 5 klip data primer lokal ke folder data/primary/ "
-        "(noise_ac_kipas_lokal.wav, noise_jalanan_lokal.wav, noise_ruang_ramai_lokal.wav, "
-        "speech_id_pria.wav, dan speech_id_wanita_atau_anggota2.wav) lalu menjalankan ulang "
-        "build_scenarios.py untuk menghasilkan P1_primary_local.npz; serta (2) mendampingi "
-        "Anggota 2 dan Anggota 3 saat integrasi parameter pada skenario S1 sampai S5 dan S6.",
-    )
 
-    # 3.2 Anggota 2
-    add_sub_heading(doc, "3.2 Anggota 2: Muhammad Irfan Pratama (NIM 2501554135)")
+    add_sub_heading(doc, "3.2 Komponen dalam Pengembangan dan Tahap Lanjutan Tim")
     add_body_para(
         doc,
-        "Anggota 2 berperan sebagai Core DSP & Adaptive ANC Algorithm Developer. Bagian di bawah "
-        "disiapkan sebagai catatan progres mandiri Anggota 2 sesuai Kontrak 1 dan Kontrak 3.",
+        "Modul algoritma inti, kerangka evaluasi, aplikasi interaktif, serta perekaman data "
+        "primer dijadwalkan untuk diselesaikan dan diintegrasikan pada 5 hingga 9 Desember 2026 "
+        "sesuai kontrak antarmuka proyek.",
     )
-    add_table_caption(doc, "Tabel 5. Daftar Modul dan Progres Anggota 2")
-    a2_rows: list[list[str | list[tuple[str, bool, bool]]]] = [
+    add_table_caption(doc, "Tabel 5. Status Modul dalam Pengembangan dan Agenda Lanjutan Tim")
+    ongoing_rows: list[list[str | list[tuple[str, bool, bool]]]] = [
         [
             "src/static_filters.py",
             "Desain FIR Window (rectangular, hann, hamming, blackman), IIR Bilinier (butter, "
-            "cheby1, ellip), analyze_filter (freqz, group_delay, tf2zpk), pembungkus Kontrak 3.",
-            "[Diisi Anggota 2]",
-            "[Diisi Anggota 2]",
+            "cheby1, ellip), analyze_filter (freqz, group_delay, tf2zpk), dan pembungkus Kontrak 3.",
+            "Dalam Pengembangan Tim",
         ],
         [
             "src/adaptive_core.py",
             "Implementasi LMS, NLMS, RLS (orde 16-64), dan FxLMS beserta penjaga divergensi "
             "NaN/Inf atau |e[n]| > 10,0 sesuai Kontrak 3.",
-            "[Diisi Anggota 2]",
-            "[Diisi Anggota 2]",
+            "Dalam Pengembangan Tim",
         ],
         [
             "src/novel_anc.py",
             "Hybrid 3-Band Subband-FxLMS (Filter Bank FIR Linear-Phase orde genap 0-500, "
             "500-2000, >2000 Hz) dan Robust VSS & Leaky-FxLMS (tanh soft-clipping).",
-            "[Diisi Anggota 2]",
-            "[Diisi Anggota 2]",
+            "Dalam Pengembangan Tim",
         ],
         [
             "tests/test_algorithms.py",
             "Uji sinyal dummy (sinus 150/400 Hz + colored noise + impuls): redaman FxLMS > 15 dB, "
-            "kecepatan konvergensi Subband, ketahanan impuls VSS, runtime < 1,5 dtk.",
-            "[Diisi Anggota 2]",
-            "[Diisi Anggota 2]",
+            "kecepatan konvergensi Subband, ketahanan impuls VSS, dan runtime < 1,5 dtk.",
+            "Dalam Pengembangan Tim",
         ],
-    ]
-    add_monochrome_table(
-        doc,
-        headers=["Modul / Berkas", "Lingkup Teknis", "Status", "Catatan Progres"],
-        rows=a2_rows,
-        col_widths_mm=[36.0, 65.2, 26.0, 32.0],
-        col_aligns=[
-            WD_ALIGN_PARAGRAPH.LEFT,
-            WD_ALIGN_PARAGRAPH.LEFT,
-            WD_ALIGN_PARAGRAPH.CENTER,
-            WD_ALIGN_PARAGRAPH.LEFT,
-        ],
-        size_pt=9.0,
-    )
-    add_monochrome_table(
-        doc,
-        headers=["Kendala Dihadapi Anggota 2", "Rencana Lanjutan Anggota 2"],
-        rows=[["[Diisi Anggota 2]", "[Diisi Anggota 2]"]],
-        col_widths_mm=[79.6, 79.6],
-        size_pt=9.0,
-    )
-
-    # 3.3 Anggota 3
-    add_sub_heading(doc, "3.3 Anggota 3: Najwan Farhan Kusuma (NIM 2501554045)")
-    add_body_para(
-        doc,
-        "Anggota 3 berperan sebagai Evaluation Metrics, Visualization, Benchmark & Streamlit "
-        "Sandbox Developer. Tabel berikut disiapkan untuk pencatatan progres Anggota 3.",
-    )
-    add_table_caption(doc, "Tabel 6. Daftar Modul dan Progres Anggota 3")
-    a3_rows: list[list[str | list[tuple[str, bool, bool]]]] = [
         [
             "experiments/mock_engine.py",
             "Generator dict dummy sesuai Kontrak 3 untuk pengujian independen metrik dan UI.",
-            "[Diisi Anggota 3]",
-            "[Diisi Anggota 3]",
+            "Dalam Pengembangan Tim",
         ],
         [
             "src/metrics.py",
-            "6 metrik evaluasi: NR_dB, dSNR, Band-wise Welch PSD (Low/Mid/High), T90 ms, STOI & "
-            "LSD, serta fungsi agregator evaluate_all.",
-            "[Diisi Anggota 3]",
-            "[Diisi Anggota 3]",
+            "Enam metrik evaluasi: NR_dB, dSNR, Band-wise Welch PSD (Low/Mid/High), T90 ms, "
+            "STOI & LSD, serta fungsi agregator evaluate_all.",
+            "Dalam Pengembangan Tim",
         ],
         [
             "src/visualizer.py",
-            "7 fungsi plot 300 DPI (waveform, PSD, spektrogram STFT, learning curve MSE, "
+            "Tujuh fungsi plot 300 DPI (waveform, PSD, spektrogram STFT, learning curve MSE, "
             "Pole-Zero |z|=1, phase failure curve, dan degradasi ADC).",
-            "[Diisi Anggota 3]",
-            "[Diisi Anggota 3]",
+            "Dalam Pengembangan Tim",
         ],
         [
             "experiments/run_benchmark.py",
             "Batch runner seluruh skenario S1-S6 terhadap 8 metode (termasuk flag "
-            "--include-primary) -> CSV, PNG, dan audio sampel.",
-            "[Diisi Anggota 3]",
-            "[Diisi Anggota 3]",
+            "--include-primary) menghasilkan CSV, grafik PNG, dan audio sampel.",
+            "Terjadwal (5 - 9 Des 2026)",
         ],
         [
             "app/streamlit_app.py",
             "Aplikasi ANC Sandbox 4 tab: Live ANC Studio, Multi-Method Comparison, Failure Mode "
             "& ADC Stress Lab, serta Filter & Z-Plane Inspector.",
-            "[Diisi Anggota 3]",
-            "[Diisi Anggota 3]",
+            "Dalam Pengembangan Tim",
+        ],
+        [
+            "data/primary/ (5 Klip Lokal)",
+            "Perekaman 3 bising lokal (kipas/AC, jalan raya, ruang ramai) dan 2 ucapan bahasa "
+            "Indonesia untuk membangkitkan skenario P1_primary_local.npz.",
+            "Terjadwal (5 - 7 Des 2026)",
         ],
     ]
     add_monochrome_table(
         doc,
-        headers=["Modul / Berkas", "Lingkup Teknis", "Status", "Catatan Progres"],
-        rows=a3_rows,
-        col_widths_mm=[48.0, 56.2, 24.0, 31.0],
+        headers=["Modul / Komponen", "Lingkup Teknis", "Status"],
+        rows=ongoing_rows,
+        col_widths_mm=[48.0, 81.2, 30.0],
         col_aligns=[
             WD_ALIGN_PARAGRAPH.LEFT,
             WD_ALIGN_PARAGRAPH.LEFT,
             WD_ALIGN_PARAGRAPH.CENTER,
-            WD_ALIGN_PARAGRAPH.LEFT,
         ],
-        size_pt=9.0,
-    )
-    add_monochrome_table(
-        doc,
-        headers=["Kendala Dihadapi Anggota 3", "Rencana Lanjutan Anggota 3"],
-        rows=[["[Diisi Anggota 3]", "[Diisi Anggota 3]"]],
-        col_widths_mm=[79.6, 79.6],
         size_pt=9.0,
     )
 
@@ -887,7 +902,7 @@ def add_bab4(doc: Document) -> None:
     add_body_para(
         doc,
         "Selama tahap pembangunan infrastruktur dan verifikasi jalur data hingga 4 Desember 2026, "
-        "tiga kendala teknis nyata ditemukan dan diselesaikan sebagai berikut:",
+        "tim menemukan dan menyelesaikan tiga kendala teknis nyata sebagai berikut:",
     )
     add_bullet_para(
         doc,
@@ -915,7 +930,7 @@ def add_bab4(doc: Document) -> None:
 
     add_table_caption(
         doc,
-        "Tabel 7. Checklist Kepatuhan Pedoman UAS PSD (Mata_Kuliah_SADA_Gasal_26_27-6 (1).pdf)",
+        "Tabel 6. Checklist Kepatuhan Pedoman UAS PSD (Mata_Kuliah_SADA_Gasal_26_27-6 (1).pdf)",
     )
     checklist_rows: list[list[str | list[tuple[str, bool, bool]]]] = [
         [
@@ -932,8 +947,8 @@ def add_bab4(doc: Document) -> None:
         ],
         [
             "Repositori GitHub Reproducible",
-            "Kode modular, requirements.txt, README.md, skrip notebook/program mandiri, dan "
-            "dataset terkurasi < 10 MB pada repositori GitHub Kelompok 10.",
+            "Kode modular, requirements.txt, README.md, skrip notebook/program mandiri, dataset "
+            "terkurasi < 10 MB, dan tautan arsip data mentah pada repositori GitHub Kelompok 10.",
             "Dalam Progres\n(Tahap Data Selesai)",
         ],
         [
@@ -971,40 +986,62 @@ def add_bab4(doc: Document) -> None:
 
 
 def add_bab5_and_signature(doc: Document) -> None:
-    """Bab 5: Lampiran Dokumentasi Foto Diskusi dan Blok Pengesahan."""
-    add_bab_heading(doc, "BAB 5. LAMPIRAN DOKUMENTASI FOTO DISKUSI", page_break_before=True)
+    """Bab 5: Lampiran Dokumentasi Kegiatan Tim dan Blok Pengesahan."""
+    add_bab_heading(doc, "BAB 5. LAMPIRAN DOKUMENTASI KEGIATAN TIM", page_break_before=True)
     add_body_para(
         doc,
-        "Bagian ini menyediakan empat bingkai dokumentasi pertemuan dan diskusi tim proyek "
-        "Kelompok 10. Setiap bingkai diisi foto kegiatan sesuai tanggal pelaksanaan.",
+        "Bagian ini memuat dokumentasi salindia proposal, foto pertemuan diskusi tim Kelompok 10, "
+        "serta satu bingkai lanjutan untuk agenda integrasi dan pengujian akhir.",
         keep_with_next=True,
     )
 
-    captions = [
-        "Foto 1: Diskusi Perumusan Ide Proyek & Presentasi Proposal (Slide Proposal ANC.pdf) - 25 November 2026",
-        "Foto 2: Diskusi Penyusunan Blueprint Induk, Audit Dataset & Kontrak Antarmuka - 2 Desember 2026",
-        "Foto 3: Diskusi Sinkronisasi Repositori GitHub & Progres Teknis Modul Data/DSP - 4 Desember 2026",
-        "Foto 4: Diskusi Integrasi Sistem, Uji Benchmark & Persiapan Rekaman Primer - [Diisi Tanggal]",
-    ]
-    for cap in captions:
-        add_photo_frame(doc, cap)
+    add_image_frame(
+        doc,
+        ASSETS_DIR / "ppt_proposal_25nov.png",
+        "Dokumentasi 1: Salindia Presentasi Proposal Proyek (Slide Proposal ANC.pdf) - 25 November 2026",
+        width_cm=14.6,
+    )
+    add_image_frame(
+        doc,
+        ASSETS_DIR / "diskusi_2des_2026.jpg",
+        "Dokumentasi 2: Diskusi Tim Penyusunan Blueprint Induk, Audit Dataset & Kontrak Antarmuka - "
+        "2 Desember 2026 (Ketintang, Surabaya)",
+        height_cm=8.2,
+    )
+    add_image_frame(
+        doc,
+        ASSETS_DIR / "diskusi_4des_2026.jpg",
+        "Dokumentasi 3: Kerja Kelompok Sinkronisasi Repositori, Akuisisi Data & Modul Teknis - "
+        "4 Desember 2026 (Karah, Surabaya)",
+        height_cm=8.2,
+    )
+    add_placeholder_frame(
+        doc,
+        "Dokumentasi 4: Diskusi Integrasi Sistem, Pengujian Benchmark & Rekaman Primer - [Diisi Tanggal]",
+        height_cm=4.4,
+    )
 
-    # Blok Pengesahan (menggunakan tab stop 9.0 cm agar tetap rapi dan bebas tabel palsu)
-    p_place = add_body_para(
+    add_body_para(
         doc,
         "Surabaya, 4 Desember 2026",
         align=WD_ALIGN_PARAGRAPH.RIGHT,
-        space_before=10,
-        space_after=6,
+        space_before=8,
+        space_after=4,
         keep_with_next=True,
     )
-    _ = p_place
 
-    def _add_sig_pair(left_role: str, right_role: str, left_name: str, right_name: str, left_nim: str, right_nim: str) -> None:
+    def _add_sig_pair(
+        left_role: str,
+        right_role: str,
+        left_name: str,
+        right_name: str,
+        left_nim: str,
+        right_nim: str,
+    ) -> None:
         p_role = doc.add_paragraph()
         p_role.paragraph_format.tab_stops.add_tab_stop(Cm(8.5), WD_TAB_ALIGNMENT.LEFT)
-        p_role.paragraph_format.space_before = Pt(4)
-        p_role.paragraph_format.space_after = Pt(36)
+        p_role.paragraph_format.space_before = Pt(3)
+        p_role.paragraph_format.space_after = Pt(32)
         p_role.paragraph_format.keep_with_next = True
         r1 = p_role.add_run(f"{left_role}\t{right_role}")
         set_run_black_tnr(r1, 10.5)
@@ -1020,7 +1057,7 @@ def add_bab5_and_signature(doc: Document) -> None:
         p_nim = doc.add_paragraph()
         p_nim.paragraph_format.tab_stops.add_tab_stop(Cm(8.5), WD_TAB_ALIGNMENT.LEFT)
         p_nim.paragraph_format.space_before = Pt(0)
-        p_nim.paragraph_format.space_after = Pt(10)
+        p_nim.paragraph_format.space_after = Pt(8)
         ri = p_nim.add_run(f"{left_nim}\t{right_nim}")
         set_run_black_tnr(ri, 10.0)
 
@@ -1028,16 +1065,16 @@ def add_bab5_and_signature(doc: Document) -> None:
         "Ketua / Anggota 1,",
         "Anggota 2,",
         "Fathan Faqrurozi",
-        "Muhammad Irfan Pratama",
+        "Najwan Farhan Kusuma",
         "NIM 2501554107",
-        "NIM 2501554135",
+        "NIM 2501554045",
     )
     _add_sig_pair(
         "Anggota 3,",
         "Mengetahui, Dosen Pengampu PSD",
-        "Najwan Farhan Kusuma",
+        "Muhammad Irfan Pratama",
         "Moh. Khoridatul Huda, S.Pd., M.Si., Ph.D.",
-        "NIM 2501554045",
+        "NIM 2501554135",
         "Program Studi S1 Sains Data, FMIPA UNESA",
     )
 
@@ -1187,7 +1224,9 @@ def verify_pdf_output(pdf_path: Path) -> dict[str, object]:
     reader = PdfReader(str(pdf_path))
     pages_text = [page.extract_text() or "" for page in reader.pages]
     empty_pages = [i + 1 for i, t in enumerate(pages_text) if not t.strip()]
-    footer_hits = [i + 1 for i, t in enumerate(pages_text) if f"Halaman {i + 1} dari {len(pages_text)}" in t]
+    footer_hits = [
+        i + 1 for i, t in enumerate(pages_text) if f"Halaman {i + 1} dari {len(pages_text)}" in t
+    ]
     info = {
         "page_count": len(reader.pages),
         "empty_pages": empty_pages,
