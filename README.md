@@ -11,7 +11,7 @@
 | No | Nama Lengkap | NIM | Peran Teknis |
 | :-: | :--- | :--- | :--- |
 | 1 | **Fathan Faqrurozi** *(Ketua / Anggota 1)* | `2501554107` | *Data, Preprocessing, Acoustic Path & ADC Stress Engineer* |
-| 2 | **Najwan Farhan Kusuma** *(Anggota 2)* | `2501554045` | *Core DSP & Adaptive ANC Algorithm Developer* |
+| 2 | **Najwan Farhan Kusuma** *(Anggota 2, kelas 2025B)* | `25031554045` | *Core DSP & Adaptive ANC Algorithm Developer* |
 | 3 | **Muhammad Irfan Pratama** *(Anggota 3)* | `2501554135` | *Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer* |
 
 ---
@@ -33,15 +33,23 @@ PSD_UAS/
 │   ├── __init__.py
 │   ├── audio_loader.py             # Anggota 1: load, resample 16k, normalisasi, auto-scan primary/
 │   ├── adc_simulator.py            # Anggota 1: kuantisasi B-bit, SQNR, downsampling/anti-aliasing
-│   └── acoustic_paths.py           # Anggota 1: RIR loader, konvolusi P(z)/S(z), phase error & delay
+│   ├── acoustic_paths.py           # Anggota 1: RIR loader, konvolusi P(z)/S(z), phase error & delay
+│   ├── static_filters.py           # Anggota 2: desain FIR/IIR dan analisis respons/pole-zero
+│   ├── adaptive_core.py            # Anggota 2: LMS, NLMS, RLS, FxLMS dengan Numba
+│   └── novel_anc.py                # Anggota 2: Subband FxLMS dan Robust VSS-Leaky FxLMS
 ├── experiments/
 │   ├── download_datasets.py        # Anggota 1: akuisisi hemat kuota DEMAND, ESC-50, LibriSpeech, MIT RIR
 │   └── build_scenarios.py          # Anggota 1: generator paket skenario Kontrak 2 (.npz)
 ├── notebooks/
-│   └── 01_anggota1_data_adc_acoustic.ipynb  # Audit dataset, SQNR/aliasing, dan batas fasa 90 deg
+│   ├── 01_anggota1_data_adc_acoustic.ipynb  # Audit dataset, SQNR/aliasing, dan batas fasa 90 deg
+│   └── 02_najwan_algoritma_anc.ipynb       # Eksperimen dan interpretasi bagian Najwan, 2025B
 ├── tests/
 │   ├── test_contracts.py           # Validasi skema Kontrak 2 (.npz) & Kontrak 3 (hasil algoritma)
-│   └── test_anggota1.py            # Unit test modul audio_loader, adc_simulator, acoustic_paths
+│   ├── test_anggota1.py            # Unit test modul audio_loader, adc_simulator, acoustic_paths
+│   ├── test_algorithms.py          # Skenario sintetis dan kriteria penerimaan Anggota 2
+│   ├── test_adaptive_core.py       # Regresi guard, RLS, lintasan sekunder, dan data nyata
+│   ├── test_static_filters.py      # Desain dan analisis filter statis
+│   └── test_novel_anc.py            # Kontrak algoritma inovasi
 ├── results/
 │   └── audio_preview/              # Preview WAV sinyal target d[n] (di-ignore Git)
 └── docs/
@@ -96,6 +104,69 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
    ```powershell
    .\.venv\Scripts\pytest.exe -v tests\test_contracts.py tests\test_anggota1.py
    ```
+
+---
+
+## Verifikasi dan Notebook Anggota 2 — Najwan Farhan Kusuma
+
+Identitas: **25031554045, kelas 2025B**. Notebook
+[`notebooks/02_najwan_algoritma_anc.ipynb`](notebooks/02_najwan_algoritma_anc.ipynb)
+memuat metode, respons filter, eksperimen sintetis, enam skenario data nyata,
+dan interpretasi hasil. Implementasi algoritma tetap berada di `src/`.
+
+Di Linux/WSL, siapkan Python dan jalankan seluruh pengujian:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pytest -q
+```
+
+Di Windows gunakan `.venv\Scripts\python.exe`. Buka notebook melalui VS Code/Jupyter
+dan pilih interpreter `.venv`. Runtime yang dibandingkan di notebook diukur setelah
+pemanasan kompilasi Numba; pemanggilan pertama juga mencakup kompilasi.
+
+LMS menggunakan pembaruan `w += 2 * mu * e * x_buf` sesuai rumus tugas.
+Untuk mempertahankan besar pembaruan LMS versi sebelumnya, gunakan setengah nilai
+`mu` lama. Konvensi langkah NLMS dan FxLMS tetap sama. RLS menerima orde integer
+16–64 saja; nilai di luar rentang ditolak dengan `ValueError`.
+
+`generate_dummy_anc_scenario()` di `tests/test_algorithms.py` menghasilkan delapan
+kunci Kontrak 2, termasuk `s=0`, `fs` int64, dan metadata JSON. Impuls dimasukkan
+ke referensi pada detik ke-5 sebelum lintasan primer; skala bersama menjaga
+`d = h_p * x + s`, `max(abs(x)) <= 0.9`, dan `max(abs(d)) <= 1`.
+`generate_dummy_anc_stress_scenario()` mempertahankan sinyal lama dengan impuls
+2.5 langsung pada target; sinyal ini sengaja melampaui batas amplitudo Kontrak 2.
+Seluruh ambang tes stress lama tetap dipertahankan.
+
+Waktu konvergensi diukur sebagai akhir interval pertama yang mempertahankan
+redaman minimal **15 dB selama 100 ms**, dinilai per blok 10 ms sebelum impuls.
+Pada dummy Kontrak 2 seed 42, Subband mencapai target pada **0.41 s**, sedangkan
+FxLMS default **1.69 s**; perbandingan juga diuji pada seed 7 dan 123. Pada sinyal
+stress lama, hasilnya **0.15 s vs 0.11 s**, sehingga Subband lebih lambat untuk
+target ini meskipun MSE pada 0.1–0.6 s lebih rendah. Keunggulan bergantung pada
+skala amplitudo, sinyal, jumlah bobot, dan parameter; pengukuran ini bukan T90
+terhadap kondisi tunak masing-masing algoritma.
+
+Subband dan Robust VSS menggunakan normalisasi energi buffer (`1 + ||x_prime_buf||²`)
+secara default agar langkah adaptasi tidak terlalu besar pada lintasan dengan gain tinggi.
+`normalized=False` mengaktifkan kembali rumus pembaruan tanpa normalisasi.
+Jika guard berhenti, residual dan MSE yang belum diproses bernilai `NaN`, dan
+`diverged=True`; hasil itu tidak boleh dipakai untuk menghitung redaman seluruh klip.
+Koordinat pole/zero tetap berupa bilangan kompleks; array sinyal dan respons riil
+bertipe `float64`.
+
+Keunggulan Subband harus dibaca bersama jumlah tap, delay filter bank, dan parameter
+yang ditampilkan. Default `mu_bands=(0.005, 0.01, 0.005)` membatasi galat sisa adaptasi
+pita rendah pada colored noise. Dibanding langkah pita rendah lama `0.015`, MSE
+sinyal stress lama pada 0.1–0.6 detik turun dari `0.004101` menjadi `0.003500`, di bawah FxLMS
+default (`0.003958`); redaman Subband pada 7–9.5 detik menjadi sekitar 28.2 dB.
+Komprominya, MSE pada 0–0.1 detik naik dari sekitar `0.215` menjadi `0.394`.
+Hasil ini berlaku untuk skenario sintetis seed 42 yang diuji, bukan jaminan
+konvergensi lebih cepat pada semua sinyal atau seed.
+Redaman pada S3 dihitung terhadap `e - s` untuk memisahkan ucapan
+bersih dari residual bising; rasio daya `d/e` saja bukan ukuran kualitas ucapan.
+Data primer dan skenario extended yang belum tersedia tidak diklaim sudah diuji.
 
 ---
 
