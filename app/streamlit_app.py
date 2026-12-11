@@ -42,6 +42,7 @@ from app.charts import (  # noqa: E402
     plot_spectrogram_plotly,
     plot_waveform_plotly,
 )
+from app.synced_player import render_synced_audio_player  # noqa: E402
 from app.theme import (  # noqa: E402
     inject_spotify_theme,
     render_app_header,
@@ -367,32 +368,50 @@ def tampilkan_kpi(baris: dict[str, Any]) -> None:
 
 
 def tampilkan_pemutar_audio(
-    skenario: dict[str, Any], hasil: dict[str, Any], *, key: str
+    skenario: dict[str, Any],
+    hasil: dict[str, Any],
+    *,
+    key: str,
+    csv_data: str | None = None,
+    csv_file_name: str | None = None,
+    csv_label: str | None = None,
+    csv_key: str | None = None,
 ) -> None:
-    """Tiga deck pemutar audio bergaya Spotify: Before, Anti-Noise, dan After."""
+    """Pemutar audio tersinkronisasi (Before/Anti-Noise/After) beserta aksi unduhan."""
     fs = int(skenario["fs"])
     divergen = bool(hasil.get("diverged")) or any(
         not np.all(np.isfinite(hasil[k])) for k in ("e", "y_sec")
     )
+    has_csv = bool(csv_data is not None and csv_label and csv_file_name and csv_key)
 
     render_section_header(
         "Audio Deck",
-        "Bandingkan sinyal Before, Anti-Noise lintasan sekunder, dan residual After pada level volume yang sama.",
+        "Beralih secara instan antara Before, Anti-Noise, dan After ANC dengan playhead tersinkronisasi.",
         status_label="Divergen" if divergen else "Siap Diputar",
         status_kind="error" if divergen else "active",
     )
 
-    kiri, tengah, kanan = st.columns(3)
-
-    with kiri:
-        render_audio_deck_header("Before", "d[n]")
-        st.audio(jadi_byte_wav(skenario["d"], fs), format="audio/wav")
-
     if divergen:
+        col_before, _ = st.columns([1.4, 1.6])
+        with col_before:
+            render_audio_deck_header("Before", "d[n]")
+            st.audio(jadi_byte_wav(skenario["d"], fs), format="audio/wav")
+
         st.warning(
             "Audio hasil dan unduhan dinonaktifkan karena proses gagal atau divergen. "
             "Sampel yang belum diproses tidak dianggap sebagai keheningan."
         )
+        if has_csv:
+            col_csv, _ = st.columns([1.85, 3.15])
+            with col_csv:
+                st.download_button(
+                    str(csv_label),
+                    str(csv_data),
+                    file_name=str(csv_file_name),
+                    mime="text/csv",
+                    key=str(csv_key),
+                    width="stretch",
+                )
         return
 
     if any(np.max(np.abs(a)) > 1.0 for a in (skenario["d"], hasil["y_sec"], hasil["e"])):
@@ -401,22 +420,60 @@ def tampilkan_pemutar_audio(
             "Metrik tetap dihitung dari sinyal asli sebelum pemotongan."
         )
 
-    with tengah:
-        render_audio_deck_header("Anti-Noise", "y_sec[n]")
-        st.audio(jadi_byte_wav(hasil["y_sec"], fs), format="audio/wav")
+    render_synced_audio_player(
+        skenario["d"],
+        hasil["y_sec"],
+        hasil["e"],
+        fs=fs,
+        mse_inst=hasil.get("mse_inst"),
+        method_name=str(hasil.get("name", "ANC")),
+        key=key,
+    )
 
-    with kanan:
-        render_audio_deck_header("After ANC", "e[n]", accent=True)
-        wav = jadi_byte_wav(hasil["e"], fs)
-        st.audio(wav, format="audio/wav")
-        st.download_button(
-            "Unduh After WAV",
-            wav,
-            file_name="anc_after.wav",
-            mime="audio/wav",
-            key=f"{key}_wav",
-            width="stretch",
-        )
+    wav = jadi_byte_wav(hasil["e"], fs)
+    if has_csv:
+        col_dl1, col_dl2, _ = st.columns([1.35, 1.85, 1.8])
+        with col_dl1:
+            st.download_button(
+                "Unduh After WAV",
+                wav,
+                file_name="anc_after.wav",
+                mime="audio/wav",
+                key=f"{key}_wav",
+                width="stretch",
+            )
+        with col_dl2:
+            st.download_button(
+                str(csv_label),
+                str(csv_data),
+                file_name=str(csv_file_name),
+                mime="text/csv",
+                key=str(csv_key),
+                width="stretch",
+            )
+    else:
+        col_dl1, _ = st.columns([1.4, 3.6])
+        with col_dl1:
+            st.download_button(
+                "Unduh After WAV",
+                wav,
+                file_name="anc_after.wav",
+                mime="audio/wav",
+                key=f"{key}_wav",
+                width="stretch",
+            )
+
+    with st.expander("Pemutar Track Terpisah (Browser Native)", expanded=False):
+        kiri, tengah, kanan = st.columns(3)
+        with kiri:
+            render_audio_deck_header("Before", "d[n]")
+            st.audio(jadi_byte_wav(skenario["d"], fs), format="audio/wav")
+        with tengah:
+            render_audio_deck_header("Anti-Noise", "y_sec[n]")
+            st.audio(jadi_byte_wav(hasil["y_sec"], fs), format="audio/wav")
+        with kanan:
+            render_audio_deck_header("After ANC", "e[n]", accent=True)
+            st.audio(wav, format="audio/wav")
 
 
 def tampilkan_grafik_utama(
@@ -654,14 +711,14 @@ def tab_studio_langsung(skenario_tersedia: dict[str, str]) -> None:
         status_kind="error" if baris.get("diverged") else "active",
     )
     tampilkan_kpi(baris)
-    tampilkan_pemutar_audio(skenario_tersimpan, hasil, key="live")
-
-    st.download_button(
-        "Unduh metrik CSV",
-        pd.DataFrame([baris]).to_csv(index=False),
-        file_name="anc_metrics.csv",
-        mime="text/csv",
-        key="live_csv",
+    tampilkan_pemutar_audio(
+        skenario_tersimpan,
+        hasil,
+        key="live",
+        csv_data=pd.DataFrame([baris]).to_csv(index=False),
+        csv_file_name="anc_metrics.csv",
+        csv_label="Unduh metrik CSV",
+        csv_key="live_csv",
     )
 
     render_section_header(
@@ -780,14 +837,6 @@ def tab_banding_metode(skenario_tersedia: dict[str, str]) -> None:
     ]
     st.dataframe(tabel.style.format(precision=3), width="stretch")
 
-    st.download_button(
-        "Unduh perbandingan CSV",
-        pd.DataFrame(daftar_baris).to_csv(index=False),
-        file_name="anc_comparison.csv",
-        mime="text/csv",
-        key="multi_csv",
-    )
-
     tampilkan_plotly(
         plot_bandwise_attenuation_plotly(daftar_baris),
         key="multi_bandwise",
@@ -812,7 +861,15 @@ def tab_banding_metode(skenario_tersedia: dict[str, str]) -> None:
         key="multi_audio_method",
     )
     hasil_audio = next(h for h in daftar_hasil if h["name"] == metode_audio)
-    tampilkan_pemutar_audio(skenario_tersimpan, hasil_audio, key="multi")
+    tampilkan_pemutar_audio(
+        skenario_tersimpan,
+        hasil_audio,
+        key="multi",
+        csv_data=pd.DataFrame(daftar_baris).to_csv(index=False),
+        csv_file_name="anc_comparison.csv",
+        csv_label="Unduh perbandingan CSV",
+        csv_key="multi_csv",
+    )
 
 
 # --------------------------------------------------------------------------- #

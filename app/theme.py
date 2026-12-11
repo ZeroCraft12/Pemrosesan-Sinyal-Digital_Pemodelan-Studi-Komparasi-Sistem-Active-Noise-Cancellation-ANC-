@@ -511,56 +511,85 @@ span[translate="no"] {{
 
 /* Spotify pill tab bar */
 [data-testid="stTabs"] [role="tablist"] {{
-    gap: 8px;
-    border-bottom: 1px solid var(--sp-surface-alt);
-    padding-bottom: 12px;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
+    gap: 8px !important;
+    border-bottom: 1px solid var(--sp-surface-alt) !important;
+    padding-bottom: 12px !important;
+    margin-bottom: 16px !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
 }}
 
+[data-testid="stTabs"] [role="tablist"]::after,
+[data-testid="stTabs"] [role="tablist"]::before {{
+    display: none !important;
+    content: none !important;
+}}
+
+[data-testid="stTabs"] .react-aria-SelectionIndicator,
+[data-testid="stTabs"] [data-testid="stTab"] .react-aria-SelectionIndicator,
+[data-testid="stTabs"] [role="tab"] .react-aria-SelectionIndicator,
 [data-testid="stTabs"] [data-testid="stTabHighlight"],
 [data-testid="stTabs"] [data-baseweb="tab-highlight"],
 [data-testid="stTabs"] [data-baseweb="tab-border"] {{
     display: none !important;
-    background-color: transparent !important;
+    opacity: 0 !important;
     height: 0 !important;
+    background-color: transparent !important;
+    visibility: hidden !important;
 }}
 
-[data-testid="stTabs"] [role="tab"] {{
+[data-testid="stTabs"] [role="tab"],
+[data-testid="stTabs"] [data-testid="stTab"] {{
     background-color: var(--sp-control) !important;
     color: var(--sp-text-muted) !important;
     border-radius: 9999px !important;
     padding: 10px 18px !important;
+    height: auto !important;
     min-height: 44px !important;
     border: 1px solid var(--sp-border-light) !important;
+    box-shadow: none !important;
     font-size: 0.875rem !important;
     font-weight: 600 !important;
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }}
 
-[data-testid="stTabs"] [role="tab"] p {{
+[data-testid="stTabs"] [role="tab"] p,
+[data-testid="stTabs"] [data-testid="stTab"] p {{
     color: inherit !important;
     font-size: 0.875rem;
     font-weight: inherit;
     margin: 0;
 }}
 
-[data-testid="stTabs"] [role="tab"]:hover {{
+[data-testid="stTabs"] [role="tab"]:hover,
+[data-testid="stTabs"] [data-testid="stTab"]:hover,
+[data-testid="stTabs"] [role="tab"][data-hovered] {{
     background-color: var(--sp-surface-alt) !important;
     color: var(--sp-text) !important;
     border-color: var(--sp-text) !important;
+    box-shadow: none !important;
 }}
 
-[data-testid="stTabs"] [role="tab"][aria-selected="true"] {{
+[data-testid="stTabs"] [role="tab"][aria-selected="true"],
+[data-testid="stTabs"] [role="tab"][data-selected="true"],
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] {{
     background-color: var(--sp-accent) !important;
     color: var(--sp-on-accent) !important;
-    border-color: var(--sp-accent-border) !important;
+    border: 1px solid var(--sp-accent) !important;
+    box-shadow: none !important;
     font-weight: 700 !important;
 }}
 
-[data-testid="stTabs"] [role="tab"][aria-selected="true"] p {{
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p,
+[data-testid="stTabs"] [role="tab"][data-selected="true"] p,
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] p {{
     color: var(--sp-on-accent) !important;
     font-weight: 700 !important;
+}}
+
+[data-testid="stTabs"] [role="tab"][data-focus-visible],
+[data-testid="stTabs"] [data-testid="stTab"][data-focus-visible] {{
+    box-shadow: none !important;
 }}
 
 /* Metric cards */
@@ -679,6 +708,17 @@ span[translate="no"] {{
 [data-testid="stDownloadButton"] button:disabled {{
     opacity: 0.48;
     cursor: not-allowed;
+}}
+
+/* Compact side-by-side download/action bar alignment */
+[data-testid="stHorizontalBlock"] [data-testid="stDownloadButton"],
+[data-testid="stHorizontalBlock"] [data-testid="stDownloadButton"] button {{
+    width: 100%;
+    white-space: nowrap;
+}}
+
+[data-testid="stDownloadButton"] button {{
+    padding: 10px 18px !important;
 }}
 
 /* Inputs, selects, sliders, radio, checkbox, file uploader */
@@ -873,21 +913,24 @@ span[data-baseweb="tag"] span,
     min-width: 0;
 }}
 
-.sp-audio-circle {{
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background-color: var(--sp-surface-alt);
-    color: var(--sp-text);
+.sp-audio-icon-chip {{
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background-color: var(--sp-control);
+    border: 1px solid var(--sp-border);
+    color: var(--sp-text-soft);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    pointer-events: none;
 }}
 
-.sp-audio-circle--accent {{
-    background-color: var(--sp-accent);
-    color: var(--sp-on-accent);
+.sp-audio-icon-chip--accent {{
+    background-color: var(--sp-control);
+    border-color: var(--sp-accent-border);
+    color: var(--sp-accent);
 }}
 
 .sp-audio-title {{
@@ -1155,7 +1198,9 @@ audio:focus-visible {{
     [data-testid="stFormSubmitButton"] button {{
         width: 100%;
         min-height: 44px;
-        padding: 10px 16px;
+        padding: 10px 16px !important;
+        white-space: normal;
+        text-align: center;
     }}
 
     .sp-subband-grid {{
@@ -1343,19 +1388,19 @@ def render_audio_deck_header(
     signal_tag: str,
     accent: bool = False,
 ) -> None:
-    """Render a dark Spotify audio deck header above an audio player."""
-    icon_name = "play" if accent else "audio"
-    icon_color = SPOTIFY_TOKENS["on_accent"] if accent else SPOTIFY_TOKENS["text"]
+    """Render a dark Spotify audio deck header with a clearly non-interactive label icon."""
+    icon_name = "waveform" if accent else "audio"
+    icon_color = SPOTIFY_TOKENS["accent"] if accent else SPOTIFY_TOKENS["text_soft"]
     icon_svg = get_svg_icon(icon_name, size=15, color=icon_color)
 
     header_cls = "sp-audio-deck-header sp-audio-deck-header--accent" if accent else "sp-audio-deck-header"
-    circle_cls = "sp-audio-circle sp-audio-circle--accent" if accent else "sp-audio-circle"
+    chip_cls = "sp-audio-icon-chip sp-audio-icon-chip--accent" if accent else "sp-audio-icon-chip"
     tag_cls = "sp-audio-tag sp-audio-tag--accent" if accent else "sp-audio-tag"
 
     deck_html = (
         f'<div class="{header_cls}">'
         '<div class="sp-audio-deck-left">'
-        f'<span class="{circle_cls}">{icon_svg}</span>'
+        f'<span class="{chip_cls}" aria-hidden="true">{icon_svg}</span>'
         f'<span class="sp-audio-title">{_esc(title)}</span>'
         "</div>"
         f'<span class="{tag_cls}">{_esc(signal_tag)}</span>'

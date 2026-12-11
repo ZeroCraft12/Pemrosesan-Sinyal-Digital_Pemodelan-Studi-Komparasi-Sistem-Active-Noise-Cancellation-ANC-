@@ -2,7 +2,7 @@
   "fs": 16000,
   "duration_sec": 10.0,
   "n_samples": 160000,
-  "core_count": 6,
+  "core_count": 9,
   "extended_count": 8,
   "core_scenarios": [
     {
@@ -121,6 +121,66 @@
       "hs_energy": 1.0,
       "sources": {
         "noise": "demand_pcafeter_seg1.wav",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "P1_primary_local",
+      "file": "data/scenarios/P1_primary_local.npz",
+      "preview_wav": "results/audio_preview/P1_primary_local_d.wav",
+      "size_bytes": 3680907,
+      "source_type": "primary",
+      "snr_in_db": -0.0,
+      "max_abs_x": 0.22059,
+      "max_abs_d": 0.9,
+      "rms_x": 0.059601,
+      "rms_d": 0.107865,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "noise_ac_kipas_lokal",
+        "speech": "speech_id_pria",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "P2_primary_jalanan",
+      "file": "data/scenarios/P2_primary_jalanan.npz",
+      "preview_wav": "results/audio_preview/P2_primary_jalanan_d.wav",
+      "size_bytes": 3678972,
+      "source_type": "primary",
+      "snr_in_db": 0.0,
+      "max_abs_x": 0.459341,
+      "max_abs_d": 0.9,
+      "rms_x": 0.090724,
+      "rms_d": 0.1593,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "noise_jalanan_lokal",
+        "speech": "speech_id_wanita_atau_anggota2",
+        "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
+        "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
+      }
+    },
+    {
+      "scenario": "P3_primary_koridor",
+      "file": "data/scenarios/P3_primary_koridor.npz",
+      "preview_wav": "results/audio_preview/P3_primary_koridor_d.wav",
+      "size_bytes": 3681595,
+      "source_type": "primary",
+      "snr_in_db": 0.0,
+      "max_abs_x": 0.356325,
+      "max_abs_d": 0.9,
+      "rms_x": 0.055293,
+      "rms_d": 0.10244,
+      "hp_energy": 1.0,
+      "hs_energy": 1.0,
+      "sources": {
+        "noise": "noise_ruang_ramai_lokal",
+        "speech": "speech_id_pria",
         "h_p_rir": "rir_short_1_h023_Bedroom_9txts.wav",
         "h_s_rir": "rir_short_2_h011_Car_29txts.wav"
       }

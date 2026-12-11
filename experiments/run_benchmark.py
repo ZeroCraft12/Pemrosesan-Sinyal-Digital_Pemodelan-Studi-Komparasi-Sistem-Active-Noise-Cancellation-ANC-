@@ -43,6 +43,7 @@ from src.visualizer import (  # noqa: E402
     gambar_psd,
     gambar_spektrogram,
 )
+import matplotlib.pyplot as plt  # noqa: E402
 
 RESULTS_DIR = config.RESULTS_DIR
 FIGURES_DIR = RESULTS_DIR / "figures"
@@ -159,7 +160,7 @@ def bersihkan_untuk_audio(sinyal: np.ndarray) -> np.ndarray:
     return np.clip(arr, -1.0, 1.0)
 
 
-def simpan_audio(
+def simpan_audio_skenario(
     skenario: dict[str, Any],
     daftar_hasil: Sequence[dict[str, Any]],
     dir_audio: Path,
@@ -175,6 +176,9 @@ def simpan_audio(
         slug_metode = jadikan_nama_aman_berkas(str(hasil["name"]))
         simpan_wav(dir_audio / f"{slug_skenario}__{slug_metode}__after.wav",
                  bersihkan_untuk_audio(hasil["e"]), fs=fs)
+
+
+simpan_audio = simpan_audio_skenario
 
 
 def ambil_waktu_kejadian(skenario: dict[str, Any]) -> list[float]:
@@ -240,6 +244,7 @@ def simpan_gambar_skenario(
                 judul=f"Spectrogram — {skenario['name']} / {berperingkat[0]['method']}",
                 simpan_ke=dir_gambar / f"{slug}__spectrogram.png",
             )
+    plt.close("all")
 
 
 def simpan_heatmap_agregat(df: pd.DataFrame, dir_gambar: Path) -> None:
@@ -267,6 +272,7 @@ def simpan_heatmap_agregat(df: pd.DataFrame, dir_gambar: Path) -> None:
         label_warna="Redaman (dB)",
         simpan_ke=dir_gambar / "aggregate_attenuation_heatmap.png",
     )
+    plt.close("all")
 
 
 def sweep_galat_fasa(skenario: dict[str, Any], nama_metode: Sequence[str]) -> pd.DataFrame:
@@ -298,33 +304,22 @@ def sweep_galat_fasa(skenario: dict[str, Any], nama_metode: Sequence[str]) -> pd
     return pd.DataFrame(baris)
 
 
-def sweep_adc(skenario: dict[str, Any], metode: str) -> pd.DataFrame:
+def sweep_adc(skenario: dict[str, Any], metode: str | Sequence[str]) -> pd.DataFrame:
     """Sapu kedalaman bit ADC dan konfigurasi aliasing; catat SQNR dan redaman."""
+    metode_list = [metode] if isinstance(metode, str) else list(metode)
     baris: list[dict[str, Any]] = []
     fs = int(skenario["fs"])
     s = np.asarray(skenario["s"], dtype=np.float64)
     ada_ucapan = float(np.sum(s**2)) > 1e-18
-    fn, params = _REGISTRI_ALGORITMA[metode]
 
-    # 1) kuantisasi seragam di beberapa kedalaman bit
+    kuant_cases = []
     for bit in config.ADC_BIT_DEPTHS:
         kuant = kuantisasi_sinyal(skenario["x"], bit, full_scale=config.PEAK_NORM)
         x_q = kuant["x_quantized"]
         d_q = terapkan_lintasan_akustik(x_q, skenario["h_p"]) + s
+        kuant_cases.append((bit, kuant, x_q, d_q))
 
-        hasil = fn(x_q, d_q, skenario["h_s"], skenario["h_s_hat"], **params)
-        baris.append({
-            "condition": "quantization",
-            "bit_depth": bit,
-            "fs_out": fs,
-            "anti_aliasing": True,
-            "sqnr_measured_db": kuant["sqnr_measured_db"],
-            "sqnr_theoretical_db": kuant["sqnr_theoretical_db"],
-            "attenuation_db": hitung_redaman(d_q, hasil["e"], s if ada_ucapan else None),
-            "diverged": bool(hasil["diverged"]),
-        })
-
-    # 2) turunkan laju sampel dengan dan tanpa filter anti-aliasing
+    ds_cases = []
     for fs_out in config.ADC_DOWNSAMPLE_TARGETS:
         for pakai_aa in (True, False):
             turun = simulasi_turunkan_laju(
@@ -332,9 +327,31 @@ def sweep_adc(skenario: dict[str, Any], metode: str) -> pd.DataFrame:
             )
             x_ds = turun["x_processed"]
             d_ds = terapkan_lintasan_akustik(x_ds, skenario["h_p"]) + s
+            ds_cases.append((fs_out, pakai_aa, turun, x_ds, d_ds))
 
+    for m in metode_list:
+        fn, params = _REGISTRI_ALGORITMA[m]
+
+        # 1) kuantisasi seragam di beberapa kedalaman bit
+        for bit, kuant, x_q, d_q in kuant_cases:
+            hasil = fn(x_q, d_q, skenario["h_s"], skenario["h_s_hat"], **params)
+            baris.append({
+                "method": m,
+                "condition": "quantization",
+                "bit_depth": bit,
+                "fs_out": fs,
+                "anti_aliasing": True,
+                "sqnr_measured_db": kuant["sqnr_measured_db"],
+                "sqnr_theoretical_db": kuant["sqnr_theoretical_db"],
+                "attenuation_db": hitung_redaman(d_q, hasil["e"], s if ada_ucapan else None),
+                "diverged": bool(hasil["diverged"]),
+            })
+
+        # 2) turunkan laju sampel dengan dan tanpa filter anti-aliasing
+        for fs_out, pakai_aa, turun, x_ds, d_ds in ds_cases:
             hasil = fn(x_ds, d_ds, skenario["h_s"], skenario["h_s_hat"], **params)
             baris.append({
+                "method": m,
                 "condition": "downsampling",
                 "bit_depth": 16,
                 "fs_out": fs_out,
@@ -352,7 +369,9 @@ def sweep_adc(skenario: dict[str, Any], metode: str) -> pd.DataFrame:
 def diagnostik_kegagalan(
     skenario: dict[str, Any],
     dir_keluaran: str | Path = RESULTS_DIR,
-    nama_metode: Sequence[str] = ("FxLMS", "Robust-VSS-Leaky-FxLMS"),
+    nama_metode: Sequence[str] = ("FxLMS", "Subband-FxLMS", "Robust-VSS-Leaky-FxLMS"),
+    skenario_adc: dict[str, Any] | None = None,
+    metode_adc: Sequence[str] = ("FxLMS", "Subband-FxLMS"),
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Jalankan sapuan stress Pilar 3 (fasa & ADC) dan simpan CSV + gambarnya."""
     output = Path(dir_keluaran)
@@ -373,17 +392,28 @@ def diagnostik_kegagalan(
         simpan_ke=dir_gambar / "phase_failure_curve.png",
     )
 
-    df_adc = sweep_adc(skenario, nama_metode[0])
+    target_adc = skenario_adc if skenario_adc is not None else skenario
+    metode_adc_list = [metode_adc] if isinstance(metode_adc, str) else list(metode_adc)
+    df_adc = sweep_adc(target_adc, metode_adc_list)
     df_adc.to_csv(output / "failure_mode_adc.csv", index=False)
 
-    baris_kuant = df_adc[df_adc["condition"] == "quantization"].sort_values("bit_depth")
-    gambar_degradasi_adc(
-        baris_kuant["bit_depth"].to_numpy(),
-        baris_kuant["sqnr_measured_db"].to_numpy(),
-        baris_kuant["attenuation_db"].to_numpy(),
-        judul=f"ADC Degradation — {skenario['name']} / {nama_metode[0]}",
-        simpan_ke=dir_gambar / "adc_degradation.png",
-    )
+    primary_adc_method = metode_adc_list[0]
+    adc_plot_targets = [(primary_adc_method, "adc_degradation.png")]
+    if "Subband-FxLMS" in metode_adc_list:
+        adc_plot_targets.append(("Subband-FxLMS", "adc_degradation_subband.png"))
+
+    for adc_method, filename in adc_plot_targets:
+        baris_kuant = df_adc[
+            (df_adc["condition"] == "quantization") & (df_adc["method"] == adc_method)
+        ].sort_values("bit_depth")
+        gambar_degradasi_adc(
+            baris_kuant["bit_depth"].to_numpy(),
+            baris_kuant["sqnr_measured_db"].to_numpy(),
+            baris_kuant["attenuation_db"].to_numpy(),
+            judul=f"ADC Degradation — {target_adc['name']} / {adc_method}",
+            simpan_ke=dir_gambar / filename,
+        )
+    plt.close("all")
     return df_fasa, df_adc
 
 
@@ -451,7 +481,7 @@ def jalankan_benchmark(
                         f"{baris['runtime_sec']:.2f} dtk")
 
         if simpan_audio and daftar_hasil:
-            simpan_audio(skenario, daftar_hasil, dir_audio)
+            simpan_audio_skenario(skenario, daftar_hasil, dir_audio)
         if simpan_gambar and daftar_hasil:
             simpan_gambar_skenario(skenario, daftar_hasil, daftar_baris, dir_gambar)
 
@@ -471,14 +501,21 @@ def jalankan_benchmark(
         simpan_heatmap_agregat(df, dir_gambar)
 
     if jalankan_failure:
-        # paket dasar S4 buat sweep fasa; kalau nggak ada, pakai skenario pertama
-        skenario_failure = next(
-            (muat_skenario(p) for p in paths if "S4" in Path(p).name),
-            muat_skenario(paths[0]),
-        )
+        # paket dasar S4 buat sweep fasa dan S5 buat stress ADC; kalau nggak ada, pakai fallback
+        path_failure = next((p for p in paths if "S4" in Path(p).name), paths[0])
+        path_adc = next((p for p in paths if "S5" in Path(p).name), path_failure)
+        skenario_failure = muat_skenario(path_failure)
+        skenario_adc = skenario_failure if path_adc == path_failure else muat_skenario(path_adc)
         if progres:
-            progres(f"[benchmark] diagnostik failure-mode: {skenario_failure['name']}")
-        diagnostik_kegagalan(skenario_failure, dir_keluaran=output)
+            progres(
+                f"[benchmark] diagnostik failure-mode: fasa={skenario_failure['name']}, "
+                f"adc={skenario_adc['name']}"
+            )
+        diagnostik_kegagalan(
+            skenario_failure,
+            dir_keluaran=output,
+            skenario_adc=skenario_adc,
+        )
 
     return df
 

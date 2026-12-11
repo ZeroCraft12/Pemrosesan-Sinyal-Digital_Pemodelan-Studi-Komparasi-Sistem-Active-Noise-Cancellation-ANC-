@@ -258,7 +258,7 @@ def _assemble_and_save_scenario(
 
 
 def build_core_scenarios(rirs: dict[str, Path]) -> list[dict[str, Any]]:
-    """Generate core S1-S5 scenarios (+ optional P1_primary_local) in data/scenarios/."""
+    """Generate core S1-S5 scenarios (+ optional P1-P3 primary local scenarios) in data/scenarios/."""
     summaries: list[dict[str, Any]] = []
     hp_short = rirs["short_1"]
     hs_short = rirs["short_2"]
@@ -385,37 +385,53 @@ def build_core_scenarios(rirs: dict[str, Path]) -> list[dict[str, Any]]:
         )
     )
 
-    # 7. P1_primary_local (only when local recordings exist)
+    # 7. P1-P3 primary local scenarios (only when local recordings exist)
     primary = load_primary_folder(config.DATA_PRIMARY_DIR, fs=config.FS, duration=config.DURATION)
     if primary["available"]:
         noise_dict = primary["noise"] or primary["other"]
+        speech_dict = primary["speech"]
         if noise_dict:
-            noise_name, x_prim = next(iter(noise_dict.items()))
-            speech_name = None
-            s_prim = None
-            if primary["speech"]:
-                speech_name, s_prim = next(iter(primary["speech"].items()))
-            summaries.append(
-                _assemble_and_save_scenario(
-                    config.DATA_SCENARIOS_DIR / "P1_primary_local.npz",
-                    config.AUDIO_PREVIEW_DIR,
-                    "P1_primary_local",
-                    "primary",
-                    {
-                        "noise": noise_name,
-                        "speech": speech_name,
-                        "h_p_rir": hp_short.name,
-                        "h_s_rir": hs_short.name,
-                    },
-                    x_prim,
-                    hp_short,
-                    hs_short,
-                    s_raw=s_prim,
-                    target_snr_db=0.0 if s_prim is not None else None,
-                )
+            primary_specs = (
+                ("P1_primary_local", "noise_ac_kipas_lokal", "speech_id_pria", True),
+                ("P2_primary_jalanan", "noise_jalanan_lokal", "speech_id_wanita_atau_anggota2", False),
+                ("P3_primary_koridor", "noise_ruang_ramai_lokal", "speech_id_pria", False),
             )
+            for scen_name, pref_noise, pref_speech, allow_noise_fallback in primary_specs:
+                if pref_noise in noise_dict:
+                    noise_name, x_prim = pref_noise, noise_dict[pref_noise]
+                elif allow_noise_fallback:
+                    noise_name, x_prim = next(iter(noise_dict.items()))
+                else:
+                    continue
+
+                if pref_speech in speech_dict:
+                    speech_name, s_prim = pref_speech, speech_dict[pref_speech]
+                elif speech_dict:
+                    speech_name, s_prim = next(iter(speech_dict.items()))
+                else:
+                    speech_name, s_prim = None, None
+
+                summaries.append(
+                    _assemble_and_save_scenario(
+                        config.DATA_SCENARIOS_DIR / f"{scen_name}.npz",
+                        config.AUDIO_PREVIEW_DIR,
+                        scen_name,
+                        "primary",
+                        {
+                            "noise": noise_name,
+                            "speech": speech_name,
+                            "h_p_rir": hp_short.name,
+                            "h_s_rir": hs_short.name,
+                        },
+                        x_prim,
+                        hp_short,
+                        hs_short,
+                        s_raw=s_prim,
+                        target_snr_db=0.0 if s_prim is not None else None,
+                    )
+                )
     else:
-        print("[build_scenarios] data/primary/ is empty -> skipping P1_primary_local.npz gracefully.")
+        print("[build_scenarios] data/primary/ is empty -> skipping P1-P3 primary scenarios gracefully.")
 
     return summaries
 
