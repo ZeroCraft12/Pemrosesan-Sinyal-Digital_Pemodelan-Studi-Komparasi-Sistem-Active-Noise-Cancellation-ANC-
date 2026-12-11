@@ -276,3 +276,8 @@ def run_robust_vss_fxlms(
         "runtime_sec": float(time.perf_counter() - started),
         "diverged": bool(diverged),
     }
+
+
+# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
+jalankan_fxlms_subband = run_subband_fxlms
+jalankan_fxlms_vss_robust = run_robust_vss_fxlms

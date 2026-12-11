@@ -233,3 +233,9 @@ def compute_phase_stability_margin(
         "max_re_cross": float(np.max(re_cross)),
         "is_stable": bool(np.all(re_cross > 0.0)),
     }
+
+
+# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
+terapkan_lintasan_akustik = apply_acoustic_path
+suntik_galat_fasa = inject_phase_error
+suntik_tunda = inject_delay

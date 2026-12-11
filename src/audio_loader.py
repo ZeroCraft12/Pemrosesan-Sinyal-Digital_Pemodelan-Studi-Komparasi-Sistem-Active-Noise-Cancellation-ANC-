@@ -197,3 +197,8 @@ def save_wav(
     path = Path(filepath)
     path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(path), np.asarray(signal, dtype=np.float64), int(fs), subtype=subtype)
+
+
+# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
+muat_dan_standarkan_audio = load_and_standardize
+simpan_wav = save_wav

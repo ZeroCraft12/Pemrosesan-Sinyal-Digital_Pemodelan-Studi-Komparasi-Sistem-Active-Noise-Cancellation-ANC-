@@ -159,3 +159,10 @@ def run_static_filter(
         "runtime_sec": float(time.perf_counter() - started),
         "diverged": bool(not np.all(np.isfinite(e)) or np.max(np.abs(e), initial=0.0) > 10.0),
     }
+
+
+# Backwards-compatible Indonesian aliases for benchmark, visualizer & Streamlit modules
+rancang_filter_fir = design_fir_filter
+rancang_filter_iir = design_iir_filter
+analisis_filter = analyze_filter
+jalankan_filter_statis = run_static_filter

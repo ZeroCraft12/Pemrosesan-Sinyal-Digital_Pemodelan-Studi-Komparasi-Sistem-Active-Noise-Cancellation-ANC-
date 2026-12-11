@@ -261,3 +261,10 @@ def run_rls(
         raise ValueError("delta must be positive and forgetting_factor in (0, 1]")
     outputs = _rls_loop(x_arr, d_arr, hs_arr, taps, float(forgetting_factor), float(delta))
     return _result("RLS", started, outputs)
+
+
+# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
+jalankan_lms = run_lms
+jalankan_nlms = run_nlms
+jalankan_fxlms = run_fxlms
+jalankan_rls = run_rls

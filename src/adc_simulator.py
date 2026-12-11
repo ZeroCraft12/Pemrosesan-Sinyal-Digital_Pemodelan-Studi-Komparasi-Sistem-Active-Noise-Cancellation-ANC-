@@ -141,3 +141,8 @@ def run_adc_diagnostics(
     _ = int(fs_in)
     x_arr = np.asarray(x, dtype=np.float64)
     return [quantize_signal(x_arr, bits=int(b)) for b in depths]
+
+
+# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
+kuantisasi_sinyal = quantize_signal
+simulasi_turunkan_laju = simulate_downsampling

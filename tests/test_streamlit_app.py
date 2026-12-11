@@ -128,7 +128,10 @@ def test_stress_result_hidden_after_parameter_change():
     assert not at.exception
     at.slider(key='stress_delay').set_value(5).run()
     assert not at.exception
-    assert any('Parameter berubah — tekan Terapkan stress' in item.value for item in at.info)
+    assert any(
+        'Parameter berubah' in item.value and 'Terapkan stress' in item.value
+        for item in at.info
+    )
 
 
 @pytest.mark.parametrize('method', ['Static-FIR-Bandstop', 'Static-IIR-Bandstop'])
