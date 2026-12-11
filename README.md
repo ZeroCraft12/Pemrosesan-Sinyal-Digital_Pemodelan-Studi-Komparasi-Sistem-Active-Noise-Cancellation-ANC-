@@ -47,8 +47,7 @@ PSD_UAS/
 ├── app/
 │   └── streamlit_app.py            # Anggota 3: ANC Interactive Sandbox (4 tab)
 ├── notebooks/
-│   ├── 01_anggota1_data_adc_acoustic.ipynb  # Audit dataset, SQNR/aliasing, dan batas fasa 90 deg
-│   └── 02_najwan_algoritma_anc.ipynb       # Eksperimen dan interpretasi bagian Najwan, 2025B
+│   └── 01_anc_terpadu.ipynb              # Data, ADC, akustik, algoritma ANC, dan interpretasi
 ├── tests/
 │   ├── test_contracts.py           # Validasi skema Kontrak 2 (.npz) & Kontrak 3 (hasil algoritma)
 │   ├── test_anggota1.py            # Unit test modul audio_loader, adc_simulator, acoustic_paths
@@ -122,9 +121,10 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 ## Verifikasi dan Notebook Anggota 2 — Najwan Farhan Kusuma
 
 Identitas: **25031554045, kelas 2025B**. Notebook
-[`notebooks/02_najwan_algoritma_anc.ipynb`](notebooks/02_najwan_algoritma_anc.ipynb)
-memuat metode, respons filter, eksperimen sintetis, enam skenario data nyata,
-dan interpretasi hasil. Implementasi algoritma tetap berada di `src/`.
+[`notebooks/01_anc_terpadu.ipynb`](notebooks/01_anc_terpadu.ipynb)
+menggabungkan audit data, ADC, dan lintasan akustik Anggota 1 dengan metode,
+respons filter, eksperimen sintetis, skenario data nyata, dan interpretasi Anggota 2.
+Jalankan **Restart Kernel and Run All** untuk mengeksekusi seluruh bagian berurutan. Implementasi algoritma tetap berada di `src/`.
 
 Di Linux/WSL, siapkan Python dan jalankan seluruh pengujian:
 
