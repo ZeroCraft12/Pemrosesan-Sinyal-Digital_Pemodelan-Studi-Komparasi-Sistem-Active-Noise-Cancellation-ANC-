@@ -16,18 +16,18 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import config  # noqa: E402
 from src.acoustic_paths import (  # noqa: E402
-    apply_acoustic_path,
-    compute_phase_stability_margin,
-    convolve_manual,
-    inject_delay,
-    inject_phase_error,
+    terapkan_lintasan_akustik,
+    hitung_margin_stabilitas_fasa,
+    konvolusi_manual,
+    suntik_tunda,
+    suntik_galat_fasa,
 )
-from src.adc_simulator import quantize_signal, simulate_downsampling  # noqa: E402
+from src.adc_simulator import kuantisasi_sinyal, simulasi_turunkan_laju  # noqa: E402
 from src.audio_loader import (  # noqa: E402
-    load_and_standardize,
-    load_primary_folder,
-    load_raw_audio,
-    save_wav,
+    muat_dan_standarkan_audio,
+    muat_folder_primer,
+    muat_audio_mentah,
+    simpan_wav,
 )
 
 
@@ -43,7 +43,7 @@ def test_audio_loader_resample_and_mono(tmp_path: Path) -> None:
     wav_path = tmp_path / "stereo_44k.wav"
     sf.write(str(wav_path), stereo, sr_in, subtype="FLOAT")
 
-    y, fs_out = load_raw_audio(wav_path, fs=config.FS)
+    y, fs_out = muat_audio_mentah(wav_path, fs=config.FS)
     assert fs_out == config.FS
     assert y.ndim == 1
     assert y.dtype == np.float64
@@ -65,12 +65,12 @@ def test_audio_loader_standardize_dc_peak_loop_zero_center_trim(tmp_path: Path) 
     t_short = np.arange(int(2.5 * sr), dtype=np.float64) / sr
     short_sig = 0.35 + 0.25 * np.sin(2.0 * np.pi * 250.0 * t_short)
     short_wav = tmp_path / "short_dc.wav"
-    save_wav(short_wav, short_sig, fs=sr, subtype="FLOAT")
+    simpan_wav(short_wav, short_sig, fs=sr, subtype="FLOAT")
 
-    y_loop = load_and_standardize(
+    y_loop = muat_dan_standarkan_audio(
         short_wav, fs=sr, duration=config.DURATION, peak_norm=config.PEAK_NORM, pad_mode="loop"
     )
-    y_zero = load_and_standardize(
+    y_zero = muat_dan_standarkan_audio(
         short_wav, fs=sr, duration=config.DURATION, peak_norm=config.PEAK_NORM, pad_mode="zero"
     )
 
@@ -90,9 +90,9 @@ def test_audio_loader_standardize_dc_peak_loop_zero_center_trim(tmp_path: Path) 
     mid_slice = slice(int(2.0 * sr), int(12.0 * sr))
     long_sig[mid_slice] = 0.5 * np.sin(2.0 * np.pi * 500.0 * t_long[mid_slice])
     long_wav = tmp_path / "long_center.wav"
-    save_wav(long_wav, long_sig, fs=sr, subtype="FLOAT")
+    simpan_wav(long_wav, long_sig, fs=sr, subtype="FLOAT")
 
-    y_center = load_and_standardize(
+    y_center = muat_dan_standarkan_audio(
         long_wav, fs=sr, duration=config.DURATION, trim_mode="center"
     )
     assert y_center.shape == (config.N_SAMPLES,)
@@ -102,23 +102,23 @@ def test_audio_loader_standardize_dc_peak_loop_zero_center_trim(tmp_path: Path) 
 
 def test_audio_loader_primary_fallback_and_scan(tmp_path: Path) -> None:
     """Verify graceful fallback on missing/empty dirs and classification on populated dir."""
-    missing_res = load_primary_folder(tmp_path / "does_not_exist")
+    missing_res = muat_folder_primer(tmp_path / "does_not_exist")
     assert missing_res == {"available": False, "noise": {}, "speech": {}, "other": {}, "files": []}
 
     empty_dir = tmp_path / "empty_primary"
     empty_dir.mkdir()
-    empty_res = load_primary_folder(empty_dir)
+    empty_res = muat_folder_primer(empty_dir)
     assert empty_res == {"available": False, "noise": {}, "speech": {}, "other": {}, "files": []}
 
     pop_dir = tmp_path / "populated_primary"
     pop_dir.mkdir()
     t = np.arange(config.FS * 2, dtype=np.float64) / config.FS
     tone = 0.5 * np.sin(2.0 * np.pi * 300.0 * t)
-    save_wav(pop_dir / "noise_ac_kipas.wav", tone, fs=config.FS)
-    save_wav(pop_dir / "speech_id_test.wav", tone, fs=config.FS)
-    save_wav(pop_dir / "ambient_clip.wav", tone, fs=config.FS)
+    simpan_wav(pop_dir / "noise_ac_kipas.wav", tone, fs=config.FS)
+    simpan_wav(pop_dir / "speech_id_test.wav", tone, fs=config.FS)
+    simpan_wav(pop_dir / "ambient_clip.wav", tone, fs=config.FS)
 
-    res = load_primary_folder(pop_dir, fs=config.FS, duration=config.DURATION)
+    res = muat_folder_primer(pop_dir, fs=config.FS, duration=config.DURATION)
     assert res["available"] is True
     assert res["files"] == ["ambient_clip.wav", "noise_ac_kipas.wav", "speech_id_test.wav"]
     assert "noise_ac_kipas" in res["noise"]
@@ -149,8 +149,8 @@ def test_adc_quantization_sqnr_law() -> None:
 
     prev_sqnr = float("inf")
     for bits in config.ADC_BIT_DEPTHS:
-        res_full = quantize_signal(x_full, bits=bits, full_scale=1.0)
-        res_nc = quantize_signal(x_nonclip, bits=bits, full_scale=1.0)
+        res_full = kuantisasi_sinyal(x_full, bits=bits, full_scale=1.0)
+        res_nc = kuantisasi_sinyal(x_nonclip, bits=bits, full_scale=1.0)
 
         theo_formula = 6.0206 * bits + 1.7609
         assert abs(res_full["sqnr_theoretical_db"] - theo_formula) <= 1e-3
@@ -173,8 +173,8 @@ def test_adc_downsampling_aliasing_and_antialiasing() -> None:
     t = np.arange(config.N_SAMPLES, dtype=np.float64) / config.FS
     x = 0.9 * np.sin(2.0 * np.pi * 3000.0 * t)
 
-    res_no_aa = simulate_downsampling(x, fs_in=16000, fs_out=4000, use_antialiasing=False)
-    res_with_aa = simulate_downsampling(x, fs_in=16000, fs_out=4000, use_antialiasing=True)
+    res_no_aa = simulasi_turunkan_laju(x, fs_in=16000, fs_out=4000, use_antialiasing=False)
+    res_with_aa = simulasi_turunkan_laju(x, fs_in=16000, fs_out=4000, use_antialiasing=True)
 
     freqs = np.fft.rfftfreq(config.N_SAMPLES, d=1.0 / config.FS)
     spec_no_aa = np.abs(np.fft.rfft(res_no_aa["x_processed"])) ** 2
@@ -191,12 +191,12 @@ def test_adc_downsampling_aliasing_and_antialiasing() -> None:
 
 
 def test_acoustic_convolution_matches_manual() -> None:
-    """Verify apply_acoustic_path matches explicit causal convolution sum within 1e-12."""
+    """Verify terapkan_lintasan_akustik matches explicit causal convolution sum within 1e-12."""
     rng = np.random.default_rng(config.SEED)
     x = rng.standard_normal(2048)
     h = rng.standard_normal(64)
-    y_lfilter = apply_acoustic_path(x, h)
-    y_manual = convolve_manual(x, h)
+    y_lfilter = terapkan_lintasan_akustik(x, h)
+    y_manual = konvolusi_manual(x, h)
     assert np.allclose(y_lfilter, y_manual, atol=1e-12)
 
 
@@ -208,11 +208,11 @@ def test_phase_error_stability_curve_on_s4() -> None:
         h_s = data["h_s"]
 
     for angle in config.PHASE_ERROR_ANGLES_DEG:
-        h_rot = inject_phase_error(h_s, angle)
+        h_rot = suntik_galat_fasa(h_s, angle)
         assert h_rot.shape == h_s.shape
         assert np.isclose(np.sum(h_rot**2), np.sum(h_s**2), atol=1e-10)
 
-        margin = compute_phase_stability_margin(h_s, h_rot, fs=config.FS)
+        margin = hitung_margin_stabilitas_fasa(h_s, h_rot, fs=config.FS)
         assert abs(margin["mean_phase_deg"] - angle) <= 1.5, (
             f"Angle {angle}: mean_phase_deg={margin['mean_phase_deg']:.3f}"
         )
@@ -237,19 +237,19 @@ def test_phase_error_stability_curve_on_s4() -> None:
             )
 
     # Strict bin-wise sign-flip check on curated short_1 RIR (no deep spectral nulls)
-    from src.acoustic_paths import prepare_rir
+    from src.acoustic_paths import siapkan_rir
 
     short_rirs = sorted(config.DATA_RIR_DIR.glob("rir_short_1*.wav"))
     assert short_rirs, "Missing rir_short_1*.wav in data/secondary_curated/rir/"
-    h_short1 = prepare_rir(
+    h_short1 = siapkan_rir(
         short_rirs[0],
         n_taps=config.SECONDARY_PATH_TAPS,
         pre_delay_samples=config.SECONDARY_PRE_DELAY_SAMPLES,
         fs=config.FS,
     )
     for angle in config.PHASE_ERROR_ANGLES_DEG:
-        h_rot1 = inject_phase_error(h_short1, angle)
-        m1 = compute_phase_stability_margin(h_short1, h_rot1, fs=config.FS)
+        h_rot1 = suntik_galat_fasa(h_short1, angle)
+        m1 = hitung_margin_stabilitas_fasa(h_short1, h_rot1, fs=config.FS)
         assert abs(m1["mean_phase_deg"] - angle) <= 1.5
         if angle <= 80:
             assert m1["min_re_cross"] > 0.0 and m1["is_stable"] is True
@@ -260,12 +260,12 @@ def test_phase_error_stability_curve_on_s4() -> None:
 
 
 def test_inject_delay_phase_slope() -> None:
-    """Verify inject_delay introduces linear phase slope -360 * f * delay / fs."""
+    """Verify suntik_tunda introduces linear phase slope -360 * f * delay / fs."""
     h = np.zeros(config.SECONDARY_PATH_TAPS, dtype=np.float64)
     h[config.SECONDARY_PRE_DELAY_SAMPLES] = 1.0
 
     for delay_samples in (1, 2, 4):
-        h_del = inject_delay(h, delay_samples=delay_samples, preserve_length=True)
+        h_del = suntik_tunda(h, delay_samples=delay_samples, preserve_length=True)
         assert h_del.shape == h.shape
         assert np.isclose(np.sum(h_del**2), 1.0, atol=1e-10)
 

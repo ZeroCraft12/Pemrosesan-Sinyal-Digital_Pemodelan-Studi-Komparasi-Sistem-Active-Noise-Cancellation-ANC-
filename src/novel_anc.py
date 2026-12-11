@@ -10,11 +10,11 @@ import numpy as np
 from scipy import signal
 
 from config import FS
-from src.adaptive_core import _prepare_inputs
+from src.adaptive_core import siapkan_masukan_anc
 
 
 @numba.njit(cache=True)
-def _subband_loop(
+def loop_subband_numba(
     d: np.ndarray,
     h_s: np.ndarray,
     x1: np.ndarray,
@@ -97,7 +97,7 @@ def _subband_loop(
 
 
 @numba.njit(cache=True)
-def _robust_fxlms_loop(
+def loop_fxlms_robust_numba(
     d: np.ndarray,
     h_s: np.ndarray,
     x: np.ndarray,
@@ -164,7 +164,7 @@ def _robust_fxlms_loop(
     return e, y, y_sec, w, w_norm_hist, diverged
 
 
-def run_subband_fxlms(
+def jalankan_fxlms_subband(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray,
@@ -181,7 +181,7 @@ def run_subband_fxlms(
     at the cost of a slower initial transient. Pass ``mu_bands`` to tune the tradeoff.
     """
     started = time.perf_counter()
-    x_arr, d_arr, hs_arr, hhat_arr = _prepare_inputs(x, d, h_s, h_s_hat)
+    x_arr, d_arr, hs_arr, hhat_arr = siapkan_masukan_anc(x, d, h_s, h_s_hat)
     lengths, steps = tuple(map(int, M_bands)), tuple(map(float, mu_bands))
     if len(lengths) != 3 or len(steps) != 3 or min(lengths) <= 0:
         raise ValueError("M_bands and mu_bands must each contain three values")
@@ -203,7 +203,7 @@ def run_subband_fxlms(
     bands_x = [signal.lfilter(h, [1.0], x_arr) for h in (h1, h2, h3)]
     bands_xp = [signal.lfilter(h, [1.0], x_prime) for h in (h1, h2, h3)]
 
-    e, y, y_sec, w1, w2, w3, w_norm_hist, diverged = _subband_loop(
+    e, y, y_sec, w1, w2, w3, w_norm_hist, diverged = loop_subband_numba(
         d_arr,
         hs_arr,
         *bands_x,
@@ -225,7 +225,7 @@ def run_subband_fxlms(
     }
 
 
-def run_robust_vss_fxlms(
+def jalankan_fxlms_vss_robust(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray,
@@ -241,7 +241,7 @@ def run_robust_vss_fxlms(
 ) -> dict[str, Any]:
     """Run robust FxLMS; ``normalized=False`` selects the raw leaky update."""
     started = time.perf_counter()
-    x_arr, d_arr, hs_arr, hhat_arr = _prepare_inputs(x, d, h_s, h_s_hat)
+    x_arr, d_arr, hs_arr, hhat_arr = siapkan_masukan_anc(x, d, h_s, h_s_hat)
     m = int(M)
     if m <= 0 or not np.all(np.isfinite([mu_max, mu_min, gamma, tau_c, beta, alpha])):
         raise ValueError("M must be positive and adaptation parameters must be finite")
@@ -251,7 +251,7 @@ def run_robust_vss_fxlms(
         raise ValueError("Require beta in [0, 1) and gamma in (0, 1]")
 
     x_prime = signal.lfilter(hhat_arr, [1.0], x_arr)
-    e, y, y_sec, w, w_norm_hist, diverged = _robust_fxlms_loop(
+    e, y, y_sec, w, w_norm_hist, diverged = loop_fxlms_robust_numba(
         d_arr,
         hs_arr,
         x_arr,
@@ -278,6 +278,6 @@ def run_robust_vss_fxlms(
     }
 
 
-# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
-jalankan_fxlms_subband = run_subband_fxlms
-jalankan_fxlms_vss_robust = run_robust_vss_fxlms
+# Alias kompatibilitas mundur untuk nama Inggris lama (notebook/app lama)
+run_subband_fxlms = jalankan_fxlms_subband
+run_robust_vss_fxlms = jalankan_fxlms_vss_robust

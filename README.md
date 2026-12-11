@@ -36,10 +36,16 @@ PSD_UAS/
 │   ├── acoustic_paths.py           # Anggota 1: RIR loader, konvolusi P(z)/S(z), phase error & delay
 │   ├── static_filters.py           # Anggota 2: desain FIR/IIR dan analisis respons/pole-zero
 │   ├── adaptive_core.py            # Anggota 2: LMS, NLMS, RLS, FxLMS dengan Numba
-│   └── novel_anc.py                # Anggota 2: Subband FxLMS dan Robust VSS-Leaky FxLMS
+│   ├── novel_anc.py                # Anggota 2: Subband FxLMS dan Robust VSS-Leaky FxLMS
+│   ├── metrics.py                  # Anggota 3: attenuation, ΔSNR, PSD band, T90, STOI, LSD
+│   └── visualizer.py               # Anggota 3: 7+ plot publikasi 300 DPI + filter bank
 ├── experiments/
 │   ├── download_datasets.py        # Anggota 1: akuisisi hemat kuota DEMAND, ESC-50, LibriSpeech, MIT RIR
-│   └── build_scenarios.py          # Anggota 1: generator paket skenario Kontrak 2 (.npz)
+│   ├── build_scenarios.py          # Anggota 1: generator paket skenario Kontrak 2 (.npz)
+│   ├── mock_engine.py              # Anggota 3: engine dummy Kontrak 3 untuk Hari 1
+│   └── run_benchmark.py            # Anggota 3: batch 6 skenario x 8 metode + failure mode
+├── app/
+│   └── streamlit_app.py            # Anggota 3: ANC Interactive Sandbox (4 tab)
 ├── notebooks/
 │   ├── 01_anggota1_data_adc_acoustic.ipynb  # Audit dataset, SQNR/aliasing, dan batas fasa 90 deg
 │   └── 02_najwan_algoritma_anc.ipynb       # Eksperimen dan interpretasi bagian Najwan, 2025B
@@ -49,8 +55,14 @@ PSD_UAS/
 │   ├── test_algorithms.py          # Skenario sintetis dan kriteria penerimaan Anggota 2
 │   ├── test_adaptive_core.py       # Regresi guard, RLS, lintasan sekunder, dan data nyata
 │   ├── test_static_filters.py      # Desain dan analisis filter statis
-│   └── test_novel_anc.py            # Kontrak algoritma inovasi
+│   ├── test_novel_anc.py            # Kontrak algoritma inovasi
+│   └── test_anggota3.py            # Mock engine, metrik, visualizer, dan benchmark
 ├── results/
+│   ├── benchmark_summary.csv       # Tabel metrik semua skenario x metode
+│   ├── failure_mode_phase.csv      # Sweep galat fasa S4 (Pilar 3A)
+│   ├── failure_mode_adc.csv        # Sweep bit-depth & aliasing S5 (Pilar 3B)
+│   ├── figures/                    # Grafik PNG 300 DPI untuk laporan
+│   ├── audio/                      # WAV before/after (di-ignore Git)
 │   └── audio_preview/              # Preview WAV sinyal target d[n] (di-ignore Git)
 └── docs/
     ├── references/                 # Blueprint induk, rencana kerja, pedoman UAS, slide proposal
@@ -170,7 +182,89 @@ Data primer dan skenario extended yang belum tersedia tidak diklaim sudah diuji.
 
 ---
 
-## 5. Checklist Kepatuhan Pedoman UAS PSD
+## 5. Evaluasi, Visualisasi & Streamlit — Muhammad Irfan Pratama (`2501554135`)
+
+Modul Anggota 3 dapat diuji mandiri memakai `experiments/mock_engine.py` sebelum
+modul Anggota 1–2 siap, lalu langsung memakai skenario `.npz` dan algoritma asli.
+
+### Perintah utama
+
+```bash
+# 1. Seluruh test (Kontrak + Anggota 1-3)
+python -m pytest -q
+
+# 2. Benchmark 6 skenario core x 8 metode + failure-mode phase/ADC
+python experiments/run_benchmark.py
+
+# 3. Ikutkan skenario extended dan data primer yang sudah terekam
+python experiments/run_benchmark.py --include-extended --include-primary
+
+# 4. Jalankan ANC Interactive Sandbox
+streamlit run app/streamlit_app.py
+```
+
+### Keluaran benchmark (`results/`)
+
+| File | Isi |
+| :--- | :--- |
+| `benchmark_summary.csv` | Satu baris per skenario x metode: attenuation, ΔSNR, redaman per pita PSD, T90, STOI, LSD, final MSE, runtime, status divergen. |
+| `failure_mode_phase.csv` | Sweep galat fasa `h_s_hat` pada S4 untuk sudut `0°–120°`. |
+| `failure_mode_adc.csv` | Sweep kuantisasi `16–4 bit` dan downsampling `8/4 kHz` dengan/tanpa anti-aliasing. |
+| `figures/*.png` | Learning curve, PSD, spektrogram, waveform, heatmap, phase-failure, dan ADC-degradation 300 DPI. |
+| `audio/*.wav` | Sampel before/after per skenario dan metode (di-ignore Git). |
+
+### Metrik yang dipakai
+
+`hitung_redaman` memakai rasio daya `(d-s)` terhadap `(e-s)`; `hitung_delta_snr`
+melaporkan `SNR_out - SNR_in`; `hitung_redaman_psd_pita` memakai Welch PSD pada
+pita `20–500`, `500–2000`, dan `2000–8000 Hz`; `hitung_waktu_konvergensi_ms` melaporkan
+T90 dari MSE yang dihaluskan dan bertahan di bawah ambang selama 100 ms; `hitung_kualitas_suara` melaporkan STOI dan LSD STFT.
+Nama Inggris lama (`calc_noise_attenuation`, `calc_delta_snr`, `calc_bandwise_psd_attenuation`,
+`calc_convergence_time_ms`, `calc_speech_quality`) tetap tersedia sebagai alias kompatibilitas.
+Metrik memotong sinyal pada sampel non-finite pertama sehingga run yang divergen
+tidak crash dan tetap dapat dilaporkan bersama status `diverged=True`.
+
+### Catatan hasil benchmark data sekunder
+
+Pada lintasan sekunder nyata, LMS/NLMS fullband tanpa *filtered-x* dapat divergen
+(guard aktif, `diverged=True`) dan dilaporkan apa adanya sebagai baseline pembanding.
+FxLMS, Subband-FxLMS, dan Robust VSS-Leaky-FxLMS tetap stabil dan memberi redaman
+dominan di pita rendah, konsisten dengan sifat ANC broadband. Sweep fasa menunjukkan
+FxLMS mulai kehilangan redaman di sekitar `105°` dan divergen pada `120°`, sedangkan
+Robust VSS tetap stabil meski redamannya menurun.
+
+### Koreksi evaluasi dan batas interpretasi
+
+Benchmark default mengekspor WAV melalui `tulis_audio_hasil`, terpisah dari flag
+`simpan_audio`. Tes regresi memeriksa ekspor dan pembacaan kembali WAV.
+
+Sweep ADC memakai S5 (fallback ke skenario fasa jika S5 tidak dipilih). Kuantisasi
+atau downsampling hanya mengubah referensi yang diterima pengendali; target akustik
+`d` dan ucapan bersih `s` tetap asli, sama seperti tab stress aplikasi. Kolom
+`scenario` dan `adc_model` pada CSV mencatat model tersebut. Downsampling direkonstruksi
+ke 16 kHz sebelum ANC: ini simulasi degradasi referensi, bukan pengendali yang berjalan
+langsung pada 4/8 kHz. Angka sweep ADC lama tidak sebanding langsung karena sebelumnya
+runner membangun ulang target dari referensi yang sudah terdegradasi dan memakai S4.
+
+T90 sekarang dilaporkan pada akhir interval pertama yang mempertahankan ambang
+penurunan 90% selama 100 ms, termasuk waktu jendela smoothing 2 ms. Data dipotong
+pada sampel non-finite pertama tanpa menyambung potongan waktu. `inf` berarti syarat
+tidak tercapai atau metrik tidak berlaku. Metrik ini tetap bergantung pada level
+awal/akhir klip; bukan ukuran pemulihan lokal setelah transisi atau impuls.
+
+Pada enam skenario core dengan parameter default, FxLMS memberi redaman keseluruhan
+tertinggi; hasil ini tidak membuktikan keunggulan universal metode tertentu.
+Subband memakai 224 bobot adaptif, filter bank 129 tap, dan normalisasi langkah;
+FxLMS memakai 64 bobot tanpa normalisasi langkah. Filter statis memproses `d`
+secara langsung sebagai baseline pemrosesan audio, bukan pengendali melalui
+lintasan sekunder. Perbandingan dengan anggaran bobot setara, penyetelan parameter
+pada data terpisah, dan metrik pemulihan lokal masih diperlukan untuk klaim
+keunggulan arsitektur. Runtime runner mencakup overhead pemanggilan pertama,
+termasuk pemuatan/kompilasi Numba; jangan gunakan satu run sebagai uji kecepatan adil.
+
+---
+
+## 6. Checklist Kepatuhan Pedoman UAS PSD
 - [ ] **Penamaan File SIDIA:** Gunakan format baku `kelompok_10_Fathan_<jenis>_<kelas>` (misal `kelompok_10_Fathan_laporan_<kelas>.pdf`, `kelompok_10_Fathan_slide_<kelas>.pdf`, `kelompok_10_Fathan_video_<kelas>.mp4`).
 - [ ] **Laporan Akhir (PDF):** Memuat struktur `(a) Pendahuluan`, `(b) Metode`, `(c) Hasil dan Diskusi`, `(d) Kesimpulan`, `(e) Referensi`, serta penjelasan **alur program** dan **listing code** lengkap yang sesuai dengan repositori GitHub.
 - [ ] **Tautan Wajib:** Cantumkan tautan **GitHub** dan **YouTube** pada Laporan Akhir PDF **dan** Formulir Pendataan Proyek PSD.

@@ -11,7 +11,7 @@ from scipy import signal
 
 
 @numba.njit(cache=True)
-def _lms_loop(
+def loop_lms_numba(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray,
@@ -68,7 +68,7 @@ def _lms_loop(
 
 
 @numba.njit(cache=True)
-def _rls_loop(
+def loop_rls_numba(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray,
@@ -138,7 +138,7 @@ def _rls_loop(
     return e, y, y_sec, w, w_norm_hist, diverged
 
 
-def _prepare_inputs(
+def siapkan_masukan_anc(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray | None,
@@ -158,7 +158,7 @@ def _prepare_inputs(
     return x_arr, d_arr, hs_arr, hhat_arr
 
 
-def _result(
+def buat_hasil_anc(
     name: str,
     started: float,
     outputs: tuple[np.ndarray, ...],
@@ -178,7 +178,7 @@ def _result(
     }
 
 
-def run_lms(
+def jalankan_lms(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray | None = None,
@@ -189,15 +189,15 @@ def run_lms(
 ) -> dict[str, Any]:
     """Run LMS with the update ``w += 2 * mu * e * x_buf``."""
     started = time.perf_counter()
-    x_arr, d_arr, hs_arr, _ = _prepare_inputs(x, d, h_s, h_s_hat)
+    x_arr, d_arr, hs_arr, _ = siapkan_masukan_anc(x, d, h_s, h_s_hat)
     taps, step = int(M), float(mu)
     if taps <= 0 or not np.isfinite(step) or step < 0.0:
         raise ValueError("M must be positive and mu must be finite and non-negative")
-    outputs = _lms_loop(x_arr, d_arr, hs_arr, x_arr, taps, 2.0 * step, False)
-    return _result("LMS", started, outputs)
+    outputs = loop_lms_numba(x_arr, d_arr, hs_arr, x_arr, taps, 2.0 * step, False)
+    return buat_hasil_anc("LMS", started, outputs)
 
 
-def run_nlms(
+def jalankan_nlms(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray | None = None,
@@ -208,15 +208,15 @@ def run_nlms(
 ) -> dict[str, Any]:
     """Run normalized LMS with per-sample input-energy normalization."""
     started = time.perf_counter()
-    x_arr, d_arr, hs_arr, _ = _prepare_inputs(x, d, h_s, h_s_hat)
+    x_arr, d_arr, hs_arr, _ = siapkan_masukan_anc(x, d, h_s, h_s_hat)
     taps, step = int(M), float(mu)
     if taps <= 0 or not np.isfinite(step) or step < 0.0:
         raise ValueError("M must be positive and mu must be finite and non-negative")
-    outputs = _lms_loop(x_arr, d_arr, hs_arr, x_arr, taps, step, True)
-    return _result("NLMS", started, outputs)
+    outputs = loop_lms_numba(x_arr, d_arr, hs_arr, x_arr, taps, step, True)
+    return buat_hasil_anc("NLMS", started, outputs)
 
 
-def run_fxlms(
+def jalankan_fxlms(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray | None = None,
@@ -227,16 +227,16 @@ def run_fxlms(
 ) -> dict[str, Any]:
     """Run filtered-x LMS using the estimated secondary path for adaptation."""
     started = time.perf_counter()
-    x_arr, d_arr, hs_arr, hhat_arr = _prepare_inputs(x, d, h_s, h_s_hat)
+    x_arr, d_arr, hs_arr, hhat_arr = siapkan_masukan_anc(x, d, h_s, h_s_hat)
     taps, step = int(M), float(mu)
     if taps <= 0 or not np.isfinite(step) or step < 0.0:
         raise ValueError("M must be positive and mu must be finite and non-negative")
     x_prime = signal.lfilter(hhat_arr, [1.0], x_arr)
-    outputs = _lms_loop(x_arr, d_arr, hs_arr, x_prime, taps, step, False)
-    return _result("FxLMS", started, outputs)
+    outputs = loop_lms_numba(x_arr, d_arr, hs_arr, x_prime, taps, step, False)
+    return buat_hasil_anc("FxLMS", started, outputs)
 
 
-def run_rls(
+def jalankan_rls(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray | None = None,
@@ -248,7 +248,7 @@ def run_rls(
 ) -> dict[str, Any]:
     """Run RLS with 16–64 taps, a forgetting factor, and initial loading."""
     started = time.perf_counter()
-    x_arr, d_arr, hs_arr, _ = _prepare_inputs(x, d, h_s, h_s_hat)
+    x_arr, d_arr, hs_arr, _ = siapkan_masukan_anc(x, d, h_s, h_s_hat)
     taps = int(M)
     if taps != M or not 16 <= taps <= 64:
         raise ValueError("RLS M must be an integer in [16, 64]")
@@ -259,12 +259,12 @@ def run_rls(
         or delta <= 0.0
     ):
         raise ValueError("delta must be positive and forgetting_factor in (0, 1]")
-    outputs = _rls_loop(x_arr, d_arr, hs_arr, taps, float(forgetting_factor), float(delta))
-    return _result("RLS", started, outputs)
+    outputs = loop_rls_numba(x_arr, d_arr, hs_arr, taps, float(forgetting_factor), float(delta))
+    return buat_hasil_anc("RLS", started, outputs)
 
 
-# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
-jalankan_lms = run_lms
-jalankan_nlms = run_nlms
-jalankan_fxlms = run_fxlms
-jalankan_rls = run_rls
+# Alias kompatibilitas mundur untuk nama Inggris lama (notebook/app lama)
+run_lms = jalankan_lms
+run_nlms = jalankan_nlms
+run_fxlms = jalankan_fxlms
+run_rls = jalankan_rls

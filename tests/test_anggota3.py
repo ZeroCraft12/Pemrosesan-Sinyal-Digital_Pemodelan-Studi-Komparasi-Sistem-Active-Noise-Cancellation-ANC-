@@ -310,3 +310,65 @@ def test_metadata_supports_uploaded_and_npz_scenarios(wrap):
     from src.metrics import urai_meta_json
     meta = {'source_type': 'speech_noise_mix', 'snr_in_db': -5.0}
     assert urai_meta_json(wrap(json.dumps(meta))) == meta
+
+
+def test_default_benchmark_exports_audio(tmp_path):
+    import soundfile as sf
+    scenario = _skenario_tiny()
+    path = tmp_path / 'tiny.npz'
+    np.savez_compressed(path, **{k: scenario[k] for k in ('x', 's', 'd', 'h_p', 'h_s', 'h_s_hat', 'fs', 'meta')})
+    jalankan_benchmark([path], ['FxLMS'], dir_keluaran=tmp_path / 'out',
+                       simpan_gambar=False, jalankan_failure=False)
+    before, fs = sf.read(tmp_path / 'out/audio/tiny__before.wav')
+    after, fs_after = sf.read(tmp_path / 'out/audio/tiny__FxLMS__after.wav')
+    assert fs == fs_after == scenario['fs']
+    assert before.shape == after.shape == scenario['d'].shape
+    np.testing.assert_allclose(before, np.clip(scenario['d'], -1, 1), atol=4e-5)
+
+
+def test_adc_sweep_keeps_original_acoustic_target(monkeypatch):
+    import experiments.run_benchmark as runner
+    scenario = _skenario_tiny()
+    inputs = []
+    def capture(x, d, h_s, h_s_hat, **params):
+        inputs.append(x.copy())
+        np.testing.assert_array_equal(d, scenario['d'])
+        return {'e': d.copy(), 'diverged': False}
+    monkeypatch.setitem(runner.REGISTRI_METODE, 'capture', (capture, {}))
+    frame = runner.sweep_adc(scenario, 'capture')
+    assert len(frame) == len(inputs) == 9
+    assert not np.array_equal(inputs[4], scenario['x'])
+
+
+def test_t90_requires_sustained_reduction():
+    mse = np.ones(10000)
+    mse[100:105] = 0
+    mse[9000:] = 0.1
+    t90 = hitung_waktu_konvergensi_ms(mse, fs=1000, smooth_ms=1)
+    assert 9099 <= t90 <= 9100
+
+
+def test_t90_does_not_bridge_invalid_samples():
+    mse = np.ones(10000)
+    mse[9000:9050] = 0.1
+    mse[9050] = np.nan
+    mse[9051:] = 0.1
+    assert np.isinf(hitung_waktu_konvergensi_ms(mse, fs=1000, smooth_ms=1))
+
+
+def test_benchmark_routes_adc_to_s5(tmp_path, monkeypatch):
+    import experiments.run_benchmark as runner
+    paths = []
+    for name in ('S4_phase', 'S5_adc'):
+        scenario = _skenario_tiny()
+        scenario['meta'] = json.dumps({'scenario': name})
+        path = tmp_path / f'{name}.npz'
+        np.savez_compressed(path, **{k: scenario[k] for k in ('x', 's', 'd', 'h_p', 'h_s', 'h_s_hat', 'fs', 'meta')})
+        paths.append(path)
+    calls = []
+    def capture(scenario, **kwargs):
+        calls.append((scenario['name'], kwargs['skenario_adc']['name']))
+    monkeypatch.setattr(runner, 'diagnostik_kegagalan', capture)
+    runner.jalankan_benchmark(paths, ['FxLMS'], dir_keluaran=tmp_path / 'out',
+                             simpan_gambar=False, simpan_audio=False)
+    assert calls == [('S4_phase', 'S5_adc')]

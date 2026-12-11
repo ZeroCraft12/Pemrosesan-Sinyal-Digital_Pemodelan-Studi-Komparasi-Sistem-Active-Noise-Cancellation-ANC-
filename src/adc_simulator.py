@@ -10,7 +10,7 @@ import scipy.signal
 _EPS = 1e-18
 
 
-def _reconstruct_to_length(x_dec: np.ndarray, factor: int, target_len: int) -> np.ndarray:
+def rekonstruksi_ke_panjang(x_dec: np.ndarray, factor: int, target_len: int) -> np.ndarray:
     """Upsample a decimated signal by ``factor`` and match ``target_len``."""
     x_rec = np.asarray(scipy.signal.resample_poly(x_dec, factor, 1), dtype=np.float64)
     if len(x_rec) >= target_len:
@@ -18,7 +18,7 @@ def _reconstruct_to_length(x_dec: np.ndarray, factor: int, target_len: int) -> n
     return np.pad(x_rec, (0, target_len - len(x_rec)), mode="constant", constant_values=0.0)
 
 
-def quantize_signal(x: np.ndarray, bits: int, full_scale: float = 1.0) -> dict[str, Any]:
+def kuantisasi_sinyal(x: np.ndarray, bits: int, full_scale: float = 1.0) -> dict[str, Any]:
     """Simulate uniform mid-tread ADC quantization and measure SQNR.
 
     Validates ``int(bits) >= 2`` and computes measured, theoretical sinusoidal,
@@ -63,7 +63,7 @@ def quantize_signal(x: np.ndarray, bits: int, full_scale: float = 1.0) -> dict[s
     }
 
 
-def simulate_downsampling(
+def simulasi_turunkan_laju(
     x: np.ndarray,
     fs_in: int = 16000,
     fs_out: int = 4000,
@@ -95,14 +95,14 @@ def simulate_downsampling(
             scipy.signal.decimate(x_arr, factor, ftype="fir", zero_phase=True),
             dtype=np.float64,
         )
-        x_ref = _reconstruct_to_length(x_ref_dec, factor=factor, target_len=n_samples)
+        x_ref = rekonstruksi_ke_panjang(x_ref_dec, factor=factor, target_len=n_samples)
 
         if use_antialiasing:
             x_dec = x_ref_dec
             x_processed = x_ref.copy()
         else:
             x_dec = np.asarray(x_arr[::factor], dtype=np.float64)
-            x_processed = _reconstruct_to_length(x_dec, factor=factor, target_len=n_samples)
+            x_processed = rekonstruksi_ke_panjang(x_dec, factor=factor, target_len=n_samples)
 
     freqs = np.fft.rfftfreq(n_samples, d=1.0 / fs_in_int)
     inband_mask = freqs < nyquist_out_hz
@@ -131,18 +131,19 @@ def simulate_downsampling(
     }
 
 
-def run_adc_diagnostics(
+def jalankan_diagnostik_adc(
     x: np.ndarray,
     bit_depths: Sequence[int] | None = None,
     fs_in: int = 16000,
 ) -> list[dict[str, Any]]:
-    """Run ``quantize_signal`` across a sequence of ADC bit depths."""
+    """Run ``kuantisasi_sinyal`` across a sequence of ADC bit depths."""
     depths = [16, 12, 8, 6, 4] if bit_depths is None else list(bit_depths)
     _ = int(fs_in)
     x_arr = np.asarray(x, dtype=np.float64)
-    return [quantize_signal(x_arr, bits=int(b)) for b in depths]
+    return [kuantisasi_sinyal(x_arr, bits=int(b)) for b in depths]
 
 
-# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
-kuantisasi_sinyal = quantize_signal
-simulasi_turunkan_laju = simulate_downsampling
+# Alias kompatibilitas mundur untuk nama Inggris lama (notebook/app lama)
+quantize_signal = kuantisasi_sinyal
+simulate_downsampling = simulasi_turunkan_laju
+run_adc_diagnostics = jalankan_diagnostik_adc

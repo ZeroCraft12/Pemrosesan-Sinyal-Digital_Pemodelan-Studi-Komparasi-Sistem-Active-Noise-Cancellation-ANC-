@@ -15,7 +15,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 import config  # noqa: E402
-from src.acoustic_paths import apply_acoustic_path  # noqa: E402
+from src.acoustic_paths import terapkan_lintasan_akustik  # noqa: E402
 
 CORE_SCENARIOS = (
     "S1_stationary_office.npz",
@@ -171,9 +171,9 @@ def test_scenario_npz_kontrak2(npz_path: Path) -> None:
     assert float(np.max(np.abs(x))) <= 0.9001, f"{npz_path.name} max(|x|) exceeded 0.9001"
     assert float(np.max(np.abs(d))) <= 1.0, f"{npz_path.name} max(|d|) exceeded 1.0"
 
-    expected_d = apply_acoustic_path(x, h_p) + s
+    expected_d = terapkan_lintasan_akustik(x, h_p) + s
     assert np.allclose(d, expected_d, atol=1e-10), (
-        f"{npz_path.name} physical convolution identity d == apply_acoustic_path(x, h_p) + s failed"
+        f"{npz_path.name} physical convolution identity d == terapkan_lintasan_akustik(x, h_p) + s failed"
     )
 
     assert int(np.asarray(fs).item()) == config.FS, f"{npz_path.name} fs != {config.FS}"

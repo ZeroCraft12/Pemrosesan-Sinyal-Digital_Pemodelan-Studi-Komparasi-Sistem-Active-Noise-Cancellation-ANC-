@@ -9,7 +9,32 @@ __pycache__/
 data_raw/
 data/scenarios_extended/
 results/audio_preview/
+results/audio/
 
 # Temporary & Office lock files
 *.tmp
 ~$*.docx
+
+# Local AI-agent configuration and working plans
+.agents/
+.codex/
+.commandcode/
+.claude/
+.cursor/
+docs/superpowers/
+AGENTS.md
+CLAUDE.md
+
+# LaTeX build intermediates
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.run.xml
+*.toc

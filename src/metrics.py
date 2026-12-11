@@ -121,7 +121,7 @@ def hitung_redaman_psd_pita(
     if sinyal_d.size < 8:
         return {f"atten_{pita}_db": float("nan") for pita in PITA_HZ}
 
-    nperseg = int(min(4096, max(256, sinyal_d.size // 4)))
+    nperseg = int(min(sinyal_d.size, 4096, max(256, sinyal_d.size // 4)))
     frek, psd_d = signal.welch(sinyal_d, fs=fs, nperseg=nperseg, scaling="density")
     _, psd_e = signal.welch(sinyal_e, fs=fs, nperseg=nperseg, scaling="density")
 
@@ -150,19 +150,28 @@ def hitung_waktu_konvergensi_ms(
     fraksi_awal: float = 0.05,
     fraksi_tunak: float = 0.10,
     fraksi_target: float = 0.90,
+    hold_ms: float = 100.0,
 ) -> float:
     """Cari T90: waktu (ms) yang dibutuhkan MSE mse_halus buat turun 90% ke keadaan tunak.
 
     MSE dihaluskan moving average. Level awal = rata-rata 5% sampel pertama,
     level tunak = rata-rata 10% sampel terakhir. Balikin ``inf`` kalau target
-    nggak pernah tercapai atau sinyalnya terlalu pendek/degenerate.
+    nggak bertahan selama hold_ms atau sinyalnya terlalu pendek/degenerate.
+    Waktu dilaporkan pada akhir interval konfirmasi, termasuk jendela smoothing.
     """
-    mse = ratakan_float64(mse_inst)
-    mse = mse[np.isfinite(mse)]
+    if not np.all(np.isfinite([fs, smooth_ms, hold_ms, fraksi_awal, fraksi_tunak, fraksi_target])):
+        raise ValueError("Convergence parameters must be finite")
+    if fs <= 0 or smooth_ms <= 0 or hold_ms <= 0:
+        raise ValueError("fs, smooth_ms and hold_ms must be positive")
+    if not all(0 < value <= 1 for value in (fraksi_awal, fraksi_tunak, fraksi_target)):
+        raise ValueError("Convergence fractions must be in (0, 1]")
+    mse = potong_sebelum_tak_valid(ratakan_float64(mse_inst))[0]
     if mse.size < 8:
         return float("inf")
 
     jendela = max(1, int(round(float(fs) * float(smooth_ms) / 1000.0)))
+    if jendela > mse.size:
+        return float("inf")
     if jendela > 1:
         kernel = np.ones(jendela, dtype=np.float64) / jendela
         mse_halus = np.convolve(mse, kernel, mode="valid")
@@ -186,12 +195,17 @@ def hitung_waktu_konvergensi_ms(
         return float("inf")
 
     target = level_awal - float(fraksi_target) * (level_awal - level_tunak)
-    indeks_tercapai = np.flatnonzero(mse_halus <= target)
-    if indeks_tercapai.size == 0:
+    hold_samples = max(1, int(np.ceil(fs * hold_ms / 1000.0)))
+    below = mse_halus <= target
+    edges = np.diff(np.r_[False, below, False].astype(np.int8))
+    starts = np.flatnonzero(edges == 1)
+    ends = np.flatnonzero(edges == -1)
+    sustained = starts[ends - starts >= hold_samples]
+    if sustained.size == 0:
         return float("inf")
 
-    # koreksi offset moving average biar waktunya merujuk ke tengah jendela
-    idx_sampel = int(indeks_tercapai[0]) + jendela // 2
+    # End of the first confirmed interval, mapped to original sample time.
+    idx_sampel = int(sustained[0]) + hold_samples - 1 + jendela - 1
     return float(1000.0 * idx_sampel / float(fs))
 
 
@@ -306,3 +320,11 @@ def evaluasi_banyak_hasil(
 ) -> list[dict[str, Any]]:
     """Evaluasi beberapa hasil algoritma sekaligus pada satu skenario."""
     return [evaluasi_hasil_anc(hasil, skenario) for hasil in daftar_hasil]
+
+
+# Alias kompatibilitas mundur untuk nama Inggris lama (notebook/dokumen lama)
+calc_noise_attenuation = hitung_redaman
+calc_delta_snr = hitung_delta_snr
+calc_bandwise_psd_attenuation = hitung_redaman_psd_pita
+calc_convergence_time_ms = hitung_waktu_konvergensi_ms
+calc_speech_quality = hitung_kualitas_suara

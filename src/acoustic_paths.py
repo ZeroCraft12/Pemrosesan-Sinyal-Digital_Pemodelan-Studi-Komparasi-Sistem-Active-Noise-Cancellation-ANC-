@@ -9,17 +9,17 @@ from typing import Any
 import numpy as np
 import scipy.signal
 
-from src.audio_loader import load_raw_audio
+from src.audio_loader import muat_audio_mentah
 
 
-def _resolve_rir_array(rir: str | Path | np.ndarray, fs: int = 16000) -> tuple[np.ndarray, int]:
+def selesaikan_array_rir(rir: str | Path | np.ndarray, fs: int = 16000) -> tuple[np.ndarray, int]:
     """Load an RIR from disk or coerce an existing array to 1D float64."""
     if isinstance(rir, (str, Path)):
-        return load_raw_audio(rir, fs=fs)
+        return muat_audio_mentah(rir, fs=fs)
     return np.asarray(rir, dtype=np.float64).ravel(), int(fs)
 
 
-def prepare_rir(
+def siapkan_rir(
     rir_wav: str | Path | np.ndarray,
     n_taps: int = 128,
     pre_delay_samples: int = 0,
@@ -38,7 +38,7 @@ def prepare_rir(
     if pre_delay_int < 0 or pre_delay_int >= n_taps_int:
         raise ValueError(f"pre_delay_samples must be in [0, n_taps), got {pre_delay_samples}")
 
-    h, _ = _resolve_rir_array(rir_wav, fs=fs)
+    h, _ = selesaikan_array_rir(rir_wav, fs=fs)
     if h.size == 0 or float(np.max(np.abs(h))) == 0.0:
         raise ValueError("RIR signal is empty or identically zero.")
 
@@ -61,9 +61,9 @@ def prepare_rir(
     return np.asarray(out, dtype=np.float64)
 
 
-def estimate_rt60(rir: str | Path | np.ndarray, fs: int = 16000) -> float:
+def estimasi_rt60(rir: str | Path | np.ndarray, fs: int = 16000) -> float:
     """Estimate RT60 (seconds) via Schroeder backward energy integration."""
-    h, sr = _resolve_rir_array(rir, fs=fs)
+    h, sr = selesaikan_array_rir(rir, fs=fs)
     if h.size < 2 or float(np.sum(h**2)) == 0.0:
         return 0.0
 
@@ -94,7 +94,7 @@ def estimate_rt60(rir: str | Path | np.ndarray, fs: int = 16000) -> float:
     return float(len(tail) / float(sr))
 
 
-def apply_acoustic_path(x: np.ndarray, h: np.ndarray) -> np.ndarray:
+def terapkan_lintasan_akustik(x: np.ndarray, h: np.ndarray) -> np.ndarray:
     """Filter signal ``x`` through causal FIR acoustic path ``h``."""
     return np.asarray(
         scipy.signal.lfilter(
@@ -106,7 +106,7 @@ def apply_acoustic_path(x: np.ndarray, h: np.ndarray) -> np.ndarray:
     )
 
 
-def convolve_manual(x: np.ndarray, h: np.ndarray) -> np.ndarray:
+def konvolusi_manual(x: np.ndarray, h: np.ndarray) -> np.ndarray:
     """Compute causal discrete convolution sum ``y[n] = sum_{k=0}^{L-1} h[k] x[n-k]``."""
     x_arr = np.asarray(x, dtype=np.float64)
     h_arr = np.asarray(h, dtype=np.float64)
@@ -122,7 +122,7 @@ def convolve_manual(x: np.ndarray, h: np.ndarray) -> np.ndarray:
     return y
 
 
-def inject_phase_error(
+def suntik_galat_fasa(
     h_s: np.ndarray,
     phase_deg: float,
     hilbert_half_order: int = 15,
@@ -174,7 +174,7 @@ def inject_phase_error(
     return np.asarray(h_rot, dtype=np.float64)
 
 
-def inject_delay(
+def suntik_tunda(
     h_s: np.ndarray,
     delay_samples: int,
     preserve_length: bool = True,
@@ -199,7 +199,7 @@ def inject_delay(
     return np.asarray(out, dtype=np.float64)
 
 
-def compute_phase_stability_margin(
+def hitung_margin_stabilitas_fasa(
     h_s: np.ndarray,
     h_s_hat: np.ndarray,
     fs: int = 16000,
@@ -235,7 +235,11 @@ def compute_phase_stability_margin(
     }
 
 
-# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
-terapkan_lintasan_akustik = apply_acoustic_path
-suntik_galat_fasa = inject_phase_error
-suntik_tunda = inject_delay
+# Alias kompatibilitas mundur untuk nama Inggris lama (notebook/app lama)
+prepare_rir = siapkan_rir
+estimate_rt60 = estimasi_rt60
+apply_acoustic_path = terapkan_lintasan_akustik
+convolve_manual = konvolusi_manual
+inject_phase_error = suntik_galat_fasa
+inject_delay = suntik_tunda
+compute_phase_stability_margin = hitung_margin_stabilitas_fasa

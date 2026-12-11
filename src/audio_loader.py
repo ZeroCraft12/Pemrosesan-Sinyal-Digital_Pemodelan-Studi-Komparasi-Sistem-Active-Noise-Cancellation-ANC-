@@ -12,7 +12,7 @@ import scipy.signal
 import soundfile as sf
 
 
-def _default_primary_dir() -> Path:
+def direktori_primer_bawaan() -> Path:
     """Resolve the default primary recording directory from config if available."""
     try:
         import config
@@ -22,7 +22,7 @@ def _default_primary_dir() -> Path:
         return Path("data/primary")
 
 
-def _crossfade_loop(signal: np.ndarray, target_len: int, crossfade_samples: int) -> np.ndarray:
+def loop_crossfade(signal: np.ndarray, target_len: int, crossfade_samples: int) -> np.ndarray:
     """Tile a 1D signal to ``target_len`` with linear crossfades at loop seams."""
     src = np.asarray(signal, dtype=np.float64)
     src_len = len(src)
@@ -49,7 +49,7 @@ def _crossfade_loop(signal: np.ndarray, target_len: int, crossfade_samples: int)
     return np.concatenate(chunks)[:target_len].astype(np.float64, copy=False)
 
 
-def load_raw_audio(filepath: str | Path, fs: int = 16000) -> tuple[np.ndarray, int]:
+def muat_audio_mentah(filepath: str | Path, fs: int = 16000) -> tuple[np.ndarray, int]:
     """Load an audio file as 1D float64 mono resampled to ``fs`` Hz.
 
     Tries ``soundfile.read`` first and falls back to ``librosa.load`` when
@@ -87,7 +87,7 @@ def load_raw_audio(filepath: str | Path, fs: int = 16000) -> tuple[np.ndarray, i
     return y, target_fs
 
 
-def load_and_standardize(
+def muat_dan_standarkan_audio(
     filepath: str | Path,
     fs: int = 16000,
     duration: float = 10.0,
@@ -109,7 +109,7 @@ def load_and_standardize(
     if target_len <= 0:
         raise ValueError(f"Target sample count must be positive, got {target_len}")
 
-    y, _ = load_raw_audio(filepath, fs=target_fs)
+    y, _ = muat_audio_mentah(filepath, fs=target_fs)
 
     if len(y) > target_len:
         if trim_mode == "center":
@@ -119,7 +119,7 @@ def load_and_standardize(
             y = y[:target_len]
     elif len(y) < target_len:
         if pad_mode == "loop":
-            y = _crossfade_loop(y, target_len=target_len, crossfade_samples=int(0.01 * target_fs))
+            y = loop_crossfade(y, target_len=target_len, crossfade_samples=int(0.01 * target_fs))
         else:
             y = np.pad(y, (0, target_len - len(y)), mode="constant", constant_values=0.0)
 
@@ -134,7 +134,7 @@ def load_and_standardize(
     return np.asarray(y, dtype=np.float64)
 
 
-def load_primary_folder(
+def muat_folder_primer(
     primary_dir: str | Path | None = None,
     fs: int = 16000,
     duration: float = 10.0,
@@ -144,7 +144,7 @@ def load_primary_folder(
     Returns a structured dict with ``available=False`` when the folder is
     missing or contains no ``*.wav`` files.
     """
-    folder = Path(primary_dir) if primary_dir is not None else _default_primary_dir()
+    folder = Path(primary_dir) if primary_dir is not None else direktori_primer_bawaan()
     if not folder.exists() or not folder.is_dir():
         return {"available": False, "noise": {}, "speech": {}, "other": {}, "files": []}
 
@@ -169,7 +169,7 @@ def load_primary_folder(
             category = other
             pad_mode = "loop"
 
-        category[wav_path.stem] = load_and_standardize(
+        category[wav_path.stem] = muat_dan_standarkan_audio(
             wav_path,
             fs=fs,
             duration=duration,
@@ -187,7 +187,7 @@ def load_primary_folder(
     }
 
 
-def save_wav(
+def simpan_wav(
     filepath: str | Path,
     signal: np.ndarray,
     fs: int = 16000,
@@ -199,6 +199,8 @@ def save_wav(
     sf.write(str(path), np.asarray(signal, dtype=np.float64), int(fs), subtype=subtype)
 
 
-# Backwards-compatible Indonesian aliases for benchmark & Streamlit modules
-muat_dan_standarkan_audio = load_and_standardize
-simpan_wav = save_wav
+# Alias kompatibilitas mundur untuk nama Inggris lama (notebook/app lama)
+load_raw_audio = muat_audio_mentah
+load_and_standardize = muat_dan_standarkan_audio
+load_primary_folder = muat_folder_primer
+save_wav = simpan_wav

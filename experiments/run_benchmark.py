@@ -27,7 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 import config  # noqa: E402
-from src.acoustic_paths import terapkan_lintasan_akustik, suntik_galat_fasa  # noqa: E402
+from src.acoustic_paths import suntik_galat_fasa  # noqa: E402
 from src.adc_simulator import kuantisasi_sinyal, simulasi_turunkan_laju  # noqa: E402
 from src.adaptive_core import jalankan_fxlms, jalankan_lms, jalankan_nlms, jalankan_rls  # noqa: E402
 from src.audio_loader import simpan_wav  # noqa: E402
@@ -159,7 +159,7 @@ def bersihkan_untuk_audio(sinyal: np.ndarray) -> np.ndarray:
     return np.clip(arr, -1.0, 1.0)
 
 
-def simpan_audio(
+def tulis_audio_hasil(
     skenario: dict[str, Any],
     daftar_hasil: Sequence[dict[str, Any]],
     dir_audio: Path,
@@ -310,7 +310,7 @@ def sweep_adc(skenario: dict[str, Any], metode: str) -> pd.DataFrame:
     for bit in config.ADC_BIT_DEPTHS:
         kuant = kuantisasi_sinyal(skenario["x"], bit, full_scale=config.PEAK_NORM)
         x_q = kuant["x_quantized"]
-        d_q = terapkan_lintasan_akustik(x_q, skenario["h_p"]) + s
+        d_q = skenario["d"]  # ADC reference errors do not change the acoustic disturbance.
 
         hasil = fn(x_q, d_q, skenario["h_s"], skenario["h_s_hat"], **params)
         baris.append({
@@ -331,7 +331,7 @@ def sweep_adc(skenario: dict[str, Any], metode: str) -> pd.DataFrame:
                 skenario["x"], fs_in=fs, fs_out=fs_out, use_antialiasing=pakai_aa
             )
             x_ds = turun["x_processed"]
-            d_ds = terapkan_lintasan_akustik(x_ds, skenario["h_p"]) + s
+            d_ds = skenario["d"]
 
             hasil = fn(x_ds, d_ds, skenario["h_s"], skenario["h_s_hat"], **params)
             baris.append({
@@ -353,6 +353,7 @@ def diagnostik_kegagalan(
     skenario: dict[str, Any],
     dir_keluaran: str | Path = RESULTS_DIR,
     nama_metode: Sequence[str] = ("FxLMS", "Robust-VSS-Leaky-FxLMS"),
+    skenario_adc: dict[str, Any] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Jalankan sapuan stress Pilar 3 (fasa & ADC) dan simpan CSV + gambarnya."""
     output = Path(dir_keluaran)
@@ -373,7 +374,10 @@ def diagnostik_kegagalan(
         simpan_ke=dir_gambar / "phase_failure_curve.png",
     )
 
-    df_adc = sweep_adc(skenario, nama_metode[0])
+    adc = skenario if skenario_adc is None else skenario_adc
+    df_adc = sweep_adc(adc, nama_metode[0])
+    df_adc["scenario"] = adc["name"]
+    df_adc["adc_model"] = "reference_only_fixed_target"
     df_adc.to_csv(output / "failure_mode_adc.csv", index=False)
 
     baris_kuant = df_adc[df_adc["condition"] == "quantization"].sort_values("bit_depth")
@@ -381,7 +385,7 @@ def diagnostik_kegagalan(
         baris_kuant["bit_depth"].to_numpy(),
         baris_kuant["sqnr_measured_db"].to_numpy(),
         baris_kuant["attenuation_db"].to_numpy(),
-        judul=f"ADC Degradation — {skenario['name']} / {nama_metode[0]}",
+        judul=f"ADC Degradation — {adc['name']} / {nama_metode[0]}",
         simpan_ke=dir_gambar / "adc_degradation.png",
     )
     return df_fasa, df_adc
@@ -451,7 +455,7 @@ def jalankan_benchmark(
                         f"{baris['runtime_sec']:.2f} dtk")
 
         if simpan_audio and daftar_hasil:
-            simpan_audio(skenario, daftar_hasil, dir_audio)
+            tulis_audio_hasil(skenario, daftar_hasil, dir_audio)
         if simpan_gambar and daftar_hasil:
             simpan_gambar_skenario(skenario, daftar_hasil, daftar_baris, dir_gambar)
 
@@ -478,7 +482,11 @@ def jalankan_benchmark(
         )
         if progres:
             progres(f"[benchmark] diagnostik failure-mode: {skenario_failure['name']}")
-        diagnostik_kegagalan(skenario_failure, dir_keluaran=output)
+        skenario_adc = next(
+            (muat_skenario(p) for p in paths if "S5" in Path(p).name),
+            skenario_failure,
+        )
+        diagnostik_kegagalan(skenario_failure, dir_keluaran=output, skenario_adc=skenario_adc)
 
     return df
 

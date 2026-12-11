@@ -159,19 +159,19 @@ def _attenuation_db(reference: np.ndarray, residual: np.ndarray) -> float:
 
 
 @pytest.mark.parametrize("algorithm", [
-    "run_static_filter", "run_lms", "run_nlms", "run_rls", "run_fxlms",
-    "run_subband_fxlms", "run_robust_vss_fxlms",
+    "jalankan_filter_statis", "jalankan_lms", "jalankan_nlms", "jalankan_rls", "jalankan_fxlms",
+    "jalankan_fxlms_subband", "jalankan_fxlms_vss_robust",
 ])
 def test_contract_compliance(scenario: dict[str, np.ndarray], algorithm: str) -> None:
     """Check all seven algorithm outputs against Kontrak 3 keys, types, and shapes."""
-    from src.adaptive_core import run_fxlms, run_lms, run_nlms, run_rls
-    from src.novel_anc import run_robust_vss_fxlms, run_subband_fxlms
-    from src.static_filters import run_static_filter
+    from src.adaptive_core import jalankan_fxlms, jalankan_lms, jalankan_nlms, jalankan_rls
+    from src.novel_anc import jalankan_fxlms_vss_robust, jalankan_fxlms_subband
+    from src.static_filters import jalankan_filter_statis
 
     x, d, h_s, h_s_hat = (scenario[k] for k in ("x", "d", "h_s", "h_s_hat"))
     runners = {fn.__name__: fn for fn in (
-        run_static_filter, run_lms, run_nlms, run_rls, run_fxlms,
-        run_subband_fxlms, run_robust_vss_fxlms,
+        jalankan_filter_statis, jalankan_lms, jalankan_nlms, jalankan_rls, jalankan_fxlms,
+        jalankan_fxlms_subband, jalankan_fxlms_vss_robust,
     )}
     results = (runners[algorithm](x, d, h_s, h_s_hat),)
     n = len(d)
@@ -198,10 +198,10 @@ def test_contract_compliance(scenario: dict[str, np.ndarray], algorithm: str) ->
 
 def test_static_filter_zplane() -> None:
     """Verify FIR stability and finite frequency/group-delay analysis."""
-    from src.static_filters import analyze_filter, design_fir_filter
+    from src.static_filters import analisis_filter, rancang_filter_fir
 
-    b, a = design_fir_filter("lowpass", 1000.0)
-    result = analyze_filter(b, a)
+    b, a = rancang_filter_fir("lowpass", 1000.0)
+    result = analisis_filter(b, a)
     assert result["is_stable"] is True
     assert result["poles"].size == 0 or np.allclose(result["poles"], 0.0)
     assert result["mag_db"].shape == result["freqs"].shape
@@ -212,10 +212,10 @@ def test_static_filter_zplane() -> None:
 
 def test_fxlms_attenuation_and_speed(scenario: dict[str, np.ndarray]) -> None:
     """Require FxLMS to attenuate the stationary segment within the runtime budget."""
-    from src.adaptive_core import run_fxlms
+    from src.adaptive_core import jalankan_fxlms
 
-    run_fxlms(scenario["x"][:256], scenario["d"][:256], scenario["h_s"], scenario["h_s_hat"])
-    result = run_fxlms(scenario["x"], scenario["d"], scenario["h_s"], scenario["h_s_hat"])
+    jalankan_fxlms(scenario["x"][:256], scenario["d"][:256], scenario["h_s"], scenario["h_s_hat"])
+    result = jalankan_fxlms(scenario["x"], scenario["d"], scenario["h_s"], scenario["h_s_hat"])
     fs = 16000
     stationary = slice(2 * fs, int(4.5 * fs))
     assert result["diverged"] is False
@@ -225,12 +225,12 @@ def test_fxlms_attenuation_and_speed(scenario: dict[str, np.ndarray]) -> None:
 
 def test_subband_faster_convergence(scenario: dict[str, np.ndarray]) -> None:
     """Compare early MSE and final attenuation of Subband FxLMS against FxLMS."""
-    from src.adaptive_core import run_fxlms
-    from src.novel_anc import run_subband_fxlms
+    from src.adaptive_core import jalankan_fxlms
+    from src.novel_anc import jalankan_fxlms_subband
 
     x, d, h_s, h_s_hat = (scenario[k] for k in ("x", "d", "h_s", "h_s_hat"))
-    baseline = run_fxlms(x, d, h_s, h_s_hat)
-    subband = run_subband_fxlms(x, d, h_s, h_s_hat)
+    baseline = jalankan_fxlms(x, d, h_s, h_s_hat)
+    subband = jalankan_fxlms_subband(x, d, h_s, h_s_hat)
     fs = 16000
     early = slice(int(0.1 * fs), int(0.6 * fs))
     final = slice(7 * fs, int(9.5 * fs))
@@ -243,13 +243,13 @@ def test_subband_faster_convergence(scenario: dict[str, np.ndarray]) -> None:
 @pytest.mark.parametrize("seed", [7, 42, 123])
 def test_subband_reaches_sustained_15db_sooner_on_kontrak2_dummy(seed: int) -> None:
     """Measure elapsed time to the same 15 dB target before the impulse at 5 s."""
-    from src.adaptive_core import run_fxlms
-    from src.novel_anc import run_subband_fxlms
+    from src.adaptive_core import jalankan_fxlms
+    from src.novel_anc import jalankan_fxlms_subband
 
     package = generate_dummy_anc_scenario(seed=seed)
     x, d, h_s, h_s_hat = (package[k] for k in ("x", "d", "h_s", "h_s_hat"))
-    baseline = run_fxlms(x, d, h_s, h_s_hat)
-    subband = run_subband_fxlms(x, d, h_s, h_s_hat)
+    baseline = jalankan_fxlms(x, d, h_s, h_s_hat)
+    subband = jalankan_fxlms_subband(x, d, h_s, h_s_hat)
     assert baseline["diverged"] is False
     assert subband["diverged"] is False
     fs = int(package["fs"].item())
@@ -262,9 +262,9 @@ def test_subband_reaches_sustained_15db_sooner_on_kontrak2_dummy(seed: int) -> N
 
 def test_robust_vss_impulse_stability(scenario: dict[str, np.ndarray]) -> None:
     """Check robust FxLMS remains stable and attenuates noise after the impulse."""
-    from src.novel_anc import run_robust_vss_fxlms
+    from src.novel_anc import jalankan_fxlms_vss_robust
 
-    result = run_robust_vss_fxlms(
+    result = jalankan_fxlms_vss_robust(
         scenario["x"], scenario["d"], scenario["h_s"], scenario["h_s_hat"],
     )
     tail = slice(int(5.5 * 16000), int(9.5 * 16000))
@@ -274,9 +274,9 @@ def test_robust_vss_impulse_stability(scenario: dict[str, np.ndarray]) -> None:
 
 def test_divergence_guard_phase_error(scenario: dict[str, np.ndarray]) -> None:
     """Verify a 180-degree secondary-path estimate error trips FxLMS divergence guard."""
-    from src.adaptive_core import run_fxlms
+    from src.adaptive_core import jalankan_fxlms
 
-    result = run_fxlms(
+    result = jalankan_fxlms(
         scenario["x"], scenario["d"], scenario["h_s"], -scenario["h_s"]
     )
     assert result["diverged"] is True

@@ -245,16 +245,22 @@ def plot_waveform_plotly(
     e: np.ndarray,
     fs: int,
     title: str = "Gelombang Sinyal: Before d[n] vs After e[n]",
+    anti_noise: np.ndarray | None = None,
 ) -> go.Figure:
-    """Compare raw noise d[n] and residual ANC output e[n] in the time domain."""
+    """Compare raw noise d[n], anti-noise y_sec[n], and residual ANC output e[n]."""
     if fs <= 0:
         return _empty_figure(title, "Laju cuplik fs tidak valid untuk memplot gelombang sinyal.")
 
     raw_d = np.asarray(d, dtype=np.float64).ravel()
     raw_e = np.asarray(e, dtype=np.float64).ravel()
+    raw_y = None if anti_noise is None else np.asarray(anti_noise, dtype=np.float64).ravel()
     sinyal_d = ambil_sampel_valid(raw_d)
     sinyal_e = ambil_sampel_valid(raw_e)
-    n = min(sinyal_d.size, sinyal_e.size)
+    sinyal_y = None if raw_y is None else ambil_sampel_valid(raw_y)
+    panjang = [sinyal_d.size, sinyal_e.size]
+    if sinyal_y is not None:
+        panjang.append(sinyal_y.size)
+    n = min(panjang)
 
     if n == 0:
         return _empty_figure(
@@ -265,6 +271,10 @@ def plot_waveform_plotly(
     t = np.arange(n, dtype=np.float64) / float(fs)
     t_d, y_d = _downsample_minmax(t, sinyal_d[:n], max_points=3600)
     t_e, y_e = _downsample_minmax(t, sinyal_e[:n], max_points=3600)
+    t_y: np.ndarray | None = None
+    y_y: np.ndarray | None = None
+    if sinyal_y is not None:
+        t_y, y_y = _downsample_minmax(t, sinyal_y[:n], max_points=3600)
 
     fig = go.Figure()
     fig.add_trace(
@@ -278,6 +288,18 @@ def plot_waveform_plotly(
             hovertemplate="Before d[n]: %{y:.4f}<extra></extra>",
         )
     )
+    if t_y is not None and y_y is not None:
+        fig.add_trace(
+            go.Scatter(
+                x=t_y,
+                y=y_y,
+                mode="lines",
+                name="Anti-Noise y_sec[n]",
+                line={"color": INFO_COLOR, "width": 1.0},
+                opacity=0.85,
+                hovertemplate="Anti-Noise y_sec[n]: %{y:.4f}<extra></extra>",
+            )
+        )
     fig.add_trace(
         go.Scatter(
             x=t_e,
@@ -296,7 +318,10 @@ def plot_waveform_plotly(
         yaxis=_axis_style("Amplitudo"),
     )
 
-    if sinyal_d.size < raw_d.size or sinyal_e.size < raw_e.size:
+    terpotong = sinyal_d.size < raw_d.size or sinyal_e.size < raw_e.size
+    if sinyal_y is not None and raw_y is not None:
+        terpotong = terpotong or sinyal_y.size < raw_y.size
+    if terpotong:
         fig.add_annotation(
             text=f"Dipotong pada {n / float(fs):.2f} dtk sebelum sampel NaN/Inf (divergen)",
             xref="paper",

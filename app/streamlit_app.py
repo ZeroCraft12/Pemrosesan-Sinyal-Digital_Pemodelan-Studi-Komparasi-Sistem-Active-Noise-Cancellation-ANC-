@@ -111,6 +111,25 @@ def jadi_byte_wav(sinyal: np.ndarray, fs: int) -> bytes:
     return buffer.getvalue()
 
 
+def level_dbfs(sinyal: np.ndarray) -> tuple[float, float]:
+    """Hitung level RMS dan puncak dalam dBFS; 0 dBFS setara amplitudo 1.0."""
+    arr = np.asarray(sinyal, dtype=np.float64)
+    arr = arr[np.isfinite(arr)]
+    if arr.size == 0:
+        return float("-inf"), float("-inf")
+    rms = float(np.sqrt(np.mean(arr**2)))
+    puncak = float(np.max(np.abs(arr)))
+    rms_db = 20.0 * np.log10(rms) if rms > 0.0 else float("-inf")
+    puncak_db = 20.0 * np.log10(puncak) if puncak > 0.0 else float("-inf")
+    return rms_db, puncak_db
+
+
+def render_level_audio(sinyal: np.ndarray) -> None:
+    """Tampilkan level RMS/puncak agar deck yang terdengar tipis tetap terverifikasi."""
+    rms_db, puncak_db = level_dbfs(sinyal)
+    st.caption(f"Level RMS {rms_db:.1f} dBFS · puncak {puncak_db:.1f} dBFS")
+
+
 def tampilkan_plotly(fig: Any, *, key: str | None = None) -> None:
     """Render grafik Plotly interaktif dengan tema Spotify gelap dan ukuran responsif."""
     st.plotly_chart(
@@ -355,7 +374,7 @@ def tampilkan_kpi(baris: dict[str, Any]) -> None:
     st.caption(
         "Redaman positif berarti bising berkurang; nilai negatif berarti bising bertambah. "
         "ΔSNR, STOI, dan LSD hanya dihitung bila skenario memiliki referensi ucapan bersih. "
-        "T90 menunjukkan waktu mencapai 90% penurunan MSE dari level awal menuju level tunak."
+        "T90 menunjukkan waktu konfirmasi penurunan MSE 90% menuju level tunak yang bertahan selama 100 ms."
     )
 
     if baris.get("diverged"):
@@ -377,7 +396,8 @@ def tampilkan_pemutar_audio(
 
     render_section_header(
         "Audio Deck",
-        "Bandingkan sinyal Before, Anti-Noise lintasan sekunder, dan residual After pada level volume yang sama.",
+        "Bandingkan sinyal Before, Anti-Noise lintasan sekunder, dan residual After. "
+        "Putar satu deck pada satu waktu: Before dan Anti-Noise saling meniadakan bila diputar bersamaan.",
         status_label="Divergen" if divergen else "Siap Diputar",
         status_kind="error" if divergen else "active",
     )
@@ -387,6 +407,7 @@ def tampilkan_pemutar_audio(
     with kiri:
         render_audio_deck_header("Before", "d[n]")
         st.audio(jadi_byte_wav(skenario["d"], fs), format="audio/wav")
+        render_level_audio(skenario["d"])
 
     if divergen:
         st.warning(
@@ -403,12 +424,23 @@ def tampilkan_pemutar_audio(
 
     with tengah:
         render_audio_deck_header("Anti-Noise", "y_sec[n]")
-        st.audio(jadi_byte_wav(hasil["y_sec"], fs), format="audio/wav")
+        wav_anti = jadi_byte_wav(hasil["y_sec"], fs)
+        st.audio(wav_anti, format="audio/wav")
+        render_level_audio(hasil["y_sec"])
+        st.download_button(
+            "Unduh Anti-Noise WAV",
+            wav_anti,
+            file_name="anc_anti_noise.wav",
+            mime="audio/wav",
+            key=f"{key}_anti_wav",
+            width="stretch",
+        )
 
     with kanan:
         render_audio_deck_header("After ANC", "e[n]", accent=True)
         wav = jadi_byte_wav(hasil["e"], fs)
         st.audio(wav, format="audio/wav")
+        render_level_audio(hasil["e"])
         st.download_button(
             "Unduh After WAV",
             wav,
@@ -436,7 +468,8 @@ def tampilkan_grafik_utama(
                 skenario["d"],
                 pertama["e"],
                 fs=fs,
-                title=f"Gelombang Sinyal Before vs After ({pertama['name']})",
+                title=f"Gelombang Sinyal Before, Anti-Noise & After ({pertama['name']})",
+                anti_noise=pertama.get("y_sec"),
             ),
             key=f"{key_prefix}_wave",
         )

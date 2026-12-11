@@ -12,7 +12,7 @@ from scipy import signal
 from config import FS
 
 
-def design_fir_filter(
+def rancang_filter_fir(
     filter_type: str,
     cutoff: float | list[float] | tuple[float, ...],
     numtaps: int = 129,
@@ -49,7 +49,7 @@ def design_fir_filter(
     return np.asarray(b, dtype=np.float64), np.array([1.0], dtype=np.float64)
 
 
-def design_iir_filter(
+def rancang_filter_iir(
     iir_type: str,
     filter_type: str,
     cutoff: float | list[float] | tuple[float, ...],
@@ -75,7 +75,7 @@ def design_iir_filter(
     return np.asarray(b, dtype=np.float64), np.asarray(a, dtype=np.float64)
 
 
-def analyze_filter(
+def analisis_filter(
     b: np.ndarray,
     a: np.ndarray,
     fs: int = FS,
@@ -108,7 +108,7 @@ def analyze_filter(
     }
 
 
-def run_static_filter(
+def jalankan_filter_statis(
     x: np.ndarray,
     d: np.ndarray,
     h_s: np.ndarray | None = None,
@@ -122,7 +122,7 @@ def run_static_filter(
     cutoff = params.get("cutoff", [100.0, 500.0])
     fs = params.get("fs", FS)
     if design == "fir":
-        b, a = design_fir_filter(
+        b, a = rancang_filter_fir(
             filter_type,
             cutoff,
             numtaps=params.get("numtaps", 129),
@@ -132,7 +132,7 @@ def run_static_filter(
         default_name = f"Static-FIR-{filter_type}"
     elif design == "iir":
         iir_type = params.get("iir_type", "butter")
-        b, a = design_iir_filter(
+        b, a = rancang_filter_iir(
             iir_type,
             filter_type,
             cutoff,
@@ -161,8 +161,8 @@ def run_static_filter(
     }
 
 
-# Backwards-compatible Indonesian aliases for benchmark, visualizer & Streamlit modules
-rancang_filter_fir = design_fir_filter
-rancang_filter_iir = design_iir_filter
-analisis_filter = analyze_filter
-jalankan_filter_statis = run_static_filter
+# Alias kompatibilitas mundur untuk nama Inggris lama (notebook/app lama)
+design_fir_filter = rancang_filter_fir
+design_iir_filter = rancang_filter_iir
+analyze_filter = analisis_filter
+run_static_filter = jalankan_filter_statis
