@@ -13,3 +13,8 @@ results/audio_preview/
 # Temporary & Office lock files
 *.tmp
 ~$*.docx
+
+# Local video production workspace, raw video renders, and internal audit notes
+video_studio/
+docs/video/*.mp4
+docs/AUDIT_TEMUAN_DAN_REKOMENDASI.md

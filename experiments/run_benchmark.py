@@ -27,7 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 import config  # noqa: E402
-from src.acoustic_paths import terapkan_lintasan_akustik, suntik_galat_fasa  # noqa: E402
+from src.acoustic_paths import suntik_galat_fasa  # noqa: E402
 from src.adc_simulator import kuantisasi_sinyal, simulasi_turunkan_laju  # noqa: E402
 from src.adaptive_core import jalankan_fxlms, jalankan_lms, jalankan_nlms, jalankan_rls  # noqa: E402
 from src.audio_loader import simpan_wav  # noqa: E402
@@ -165,7 +165,12 @@ def simpan_audio_skenario(
     daftar_hasil: Sequence[dict[str, Any]],
     dir_audio: Path,
 ) -> None:
-    """Tulis satu WAV before dan satu WAV after per metode."""
+    """Tulis satu WAV before dan WAV after untuk tiap metode yang tidak divergen.
+
+    Run yang divergen (atau memiliki sampel residual tidak finit) dilewati dan
+    berkas ``__after.wav`` lama pada disk dihapus agar ekor NaN tidak tersamar
+    menjadi keheningan.
+    """
     dir_audio.mkdir(parents=True, exist_ok=True)
     slug_skenario = jadikan_nama_aman_berkas(str(skenario["name"]))
     fs = int(skenario["fs"])
@@ -174,8 +179,12 @@ def simpan_audio_skenario(
              bersihkan_untuk_audio(skenario["d"]), fs=fs)
     for hasil in daftar_hasil:
         slug_metode = jadikan_nama_aman_berkas(str(hasil["name"]))
-        simpan_wav(dir_audio / f"{slug_skenario}__{slug_metode}__after.wav",
-                 bersihkan_untuk_audio(hasil["e"]), fs=fs)
+        after_path = dir_audio / f"{slug_skenario}__{slug_metode}__after.wav"
+        e_arr = np.asarray(hasil["e"], dtype=np.float64)
+        if bool(hasil.get("diverged", False)) or not np.all(np.isfinite(e_arr)):
+            after_path.unlink(missing_ok=True)
+            continue
+        simpan_wav(after_path, bersihkan_untuk_audio(e_arr), fs=fs)
 
 
 simpan_audio = simpan_audio_skenario
@@ -305,10 +314,16 @@ def sweep_galat_fasa(skenario: dict[str, Any], nama_metode: Sequence[str]) -> pd
 
 
 def sweep_adc(skenario: dict[str, Any], metode: str | Sequence[str]) -> pd.DataFrame:
-    """Sapu kedalaman bit ADC dan konfigurasi aliasing; catat SQNR dan redaman."""
+    """Sapu kedalaman bit ADC dan konfigurasi aliasing; catat SQNR dan redaman.
+
+    Degradasi ADC (kuantisasi dan downsampling) hanya diterapkan pada referensi
+    digital ``x[n]``, sementara gangguan fisik ``d[n]`` dipertahankan tetap agar
+    selaras dengan konsol stress interaktif di aplikasi Streamlit.
+    """
     metode_list = [metode] if isinstance(metode, str) else list(metode)
     baris: list[dict[str, Any]] = []
     fs = int(skenario["fs"])
+    d_phys = np.asarray(skenario["d"], dtype=np.float64)
     s = np.asarray(skenario["s"], dtype=np.float64)
     ada_ucapan = float(np.sum(s**2)) > 1e-18
 
@@ -316,8 +331,7 @@ def sweep_adc(skenario: dict[str, Any], metode: str | Sequence[str]) -> pd.DataF
     for bit in config.ADC_BIT_DEPTHS:
         kuant = kuantisasi_sinyal(skenario["x"], bit, full_scale=config.PEAK_NORM)
         x_q = kuant["x_quantized"]
-        d_q = terapkan_lintasan_akustik(x_q, skenario["h_p"]) + s
-        kuant_cases.append((bit, kuant, x_q, d_q))
+        kuant_cases.append((bit, kuant, x_q))
 
     ds_cases = []
     for fs_out in config.ADC_DOWNSAMPLE_TARGETS:
@@ -326,15 +340,14 @@ def sweep_adc(skenario: dict[str, Any], metode: str | Sequence[str]) -> pd.DataF
                 skenario["x"], fs_in=fs, fs_out=fs_out, use_antialiasing=pakai_aa
             )
             x_ds = turun["x_processed"]
-            d_ds = terapkan_lintasan_akustik(x_ds, skenario["h_p"]) + s
-            ds_cases.append((fs_out, pakai_aa, turun, x_ds, d_ds))
+            ds_cases.append((fs_out, pakai_aa, turun, x_ds))
 
     for m in metode_list:
         fn, params = _REGISTRI_ALGORITMA[m]
 
-        # 1) kuantisasi seragam di beberapa kedalaman bit
-        for bit, kuant, x_q, d_q in kuant_cases:
-            hasil = fn(x_q, d_q, skenario["h_s"], skenario["h_s_hat"], **params)
+        # 1) kuantisasi seragam di beberapa kedalaman bit (gangguan fisik d tetap)
+        for bit, kuant, x_q in kuant_cases:
+            hasil = fn(x_q, d_phys, skenario["h_s"], skenario["h_s_hat"], **params)
             baris.append({
                 "method": m,
                 "condition": "quantization",
@@ -343,13 +356,13 @@ def sweep_adc(skenario: dict[str, Any], metode: str | Sequence[str]) -> pd.DataF
                 "anti_aliasing": True,
                 "sqnr_measured_db": kuant["sqnr_measured_db"],
                 "sqnr_theoretical_db": kuant["sqnr_theoretical_db"],
-                "attenuation_db": hitung_redaman(d_q, hasil["e"], s if ada_ucapan else None),
+                "attenuation_db": hitung_redaman(d_phys, hasil["e"], s if ada_ucapan else None),
                 "diverged": bool(hasil["diverged"]),
             })
 
-        # 2) turunkan laju sampel dengan dan tanpa filter anti-aliasing
-        for fs_out, pakai_aa, turun, x_ds, d_ds in ds_cases:
-            hasil = fn(x_ds, d_ds, skenario["h_s"], skenario["h_s_hat"], **params)
+        # 2) turunkan laju sampel dengan dan tanpa filter anti-aliasing (gangguan fisik d tetap)
+        for fs_out, pakai_aa, turun, x_ds in ds_cases:
+            hasil = fn(x_ds, d_phys, skenario["h_s"], skenario["h_s_hat"], **params)
             baris.append({
                 "method": m,
                 "condition": "downsampling",
@@ -359,7 +372,7 @@ def sweep_adc(skenario: dict[str, Any], metode: str | Sequence[str]) -> pd.DataF
                 "sqnr_measured_db": float("nan"),
                 "sqnr_theoretical_db": float("nan"),
                 "aliasing_ratio_db": turun["inband_aliasing_ratio_db"],
-                "attenuation_db": hitung_redaman(d_ds, hasil["e"], s if ada_ucapan else None),
+                "attenuation_db": hitung_redaman(d_phys, hasil["e"], s if ada_ucapan else None),
                 "diverged": bool(hasil["diverged"]),
             })
 
@@ -490,7 +503,8 @@ def jalankan_benchmark(
         "scenario", "method", "noise_attenuation_db", "delta_snr_db",
         "atten_low_db", "atten_mid_db", "atten_high_db", "t90_ms",
         "stoi", "lsd_db", "final_mse_db", "snr_in_db", "source_type",
-        "runtime_sec", "diverged", "error",
+        "runtime_sec", "diverged", "valid_samples", "total_samples",
+        "valid_duration_sec", "error",
     ]
     terurut = [k for k in kolom_utama if k in df.columns]
     terurut += [k for k in df.columns if k not in terurut]

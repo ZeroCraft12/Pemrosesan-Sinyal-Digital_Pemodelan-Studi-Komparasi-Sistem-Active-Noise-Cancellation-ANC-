@@ -1,0 +1,840 @@
+1
+00:00:00,150 --> 00:00:03,160
+Bayangkan kamu lagi ikut
+rapat online yang penting,
+
+2
+00:00:03,170 --> 00:00:05,540
+tetapi ada suara AC
+dan bising jalanan yang
+
+3
+00:00:05,550 --> 00:00:06,730
+terus masuk ke telinga kita.
+
+4
+00:00:06,930 --> 00:00:09,397
+Bukankah itu membuat
+kita cepat lelah dan susah
+
+5
+00:00:09,407 --> 00:00:10,070
+fokus, kan?
+
+6
+00:00:11,810 --> 00:00:14,580
+Sekarang bandingkan kalau
+bising itu mendadak hilang, yang
+
+7
+00:00:14,590 --> 00:00:16,330
+tersisa cuma suara jernih.
+
+8
+00:00:16,990 --> 00:00:19,988
+Teknologi peredam bising
+aktif justru melawan bising
+
+9
+00:00:19,998 --> 00:00:20,387
+dengan
+
+10
+00:00:20,397 --> 00:00:21,470
+suara yang baru.
+
+11
+00:00:22,670 --> 00:00:27,680
+Halo, kami Kelompok 10
+dari 2025B Sains Data
+
+12
+00:00:27,690 --> 00:00:28,640
+UNESA.
+
+13
+00:00:28,650 --> 00:00:32,000
+Saya Fathan bersama rekan
+saya Najwan dan Irfan.
+
+14
+00:00:32,010 --> 00:00:35,317
+Di proyek UAS Pengolahan
+Sinyal Digital ini, kami
+
+15
+00:00:35,327 --> 00:00:39,260
+memodelkan Active Noise
+Cancellation atau ANC digital pada
+
+16
+00:00:39,270 --> 00:00:40,350
+rekaman nyata.
+
+17
+00:00:40,920 --> 00:00:44,174
+Kami tegaskan proyek ini
+adalah simulasi offline per
+
+18
+00:00:44,184 --> 00:00:46,240
+sampel pada audio 16 kilohertz,
+
+19
+00:00:46,500 --> 00:00:50,366
+bukan ANC udara real-time
+lewat speaker laptop, karena
+
+20
+00:00:50,376 --> 00:00:54,446
+latensi sistem operasi 10
+sampai 50 milidetik melampaui
+
+21
+00:00:54,456 --> 00:00:57,480
+syarat ANC udara di
+bawah 0,1 milidetik.
+
+22
+00:00:57,640 --> 00:00:58,820
+Bagaimana cara kerjanya?
+
+23
+00:01:00,060 --> 00:01:03,120
+Bunyi merambat sebagai gelombang
+dengan puncak dan lembah.
+
+24
+00:01:03,410 --> 00:01:07,610
+Saat gelombang bising
+bernilai plus 1 bertemu dengan
+
+25
+00:01:07,620 --> 00:01:10,720
+anti-noise bernilai minus
+1 di waktu yang sama,
+
+26
+00:01:11,060 --> 00:01:14,680
+keduanya akan saling
+meniadakan menjadi nol.
+
+27
+00:01:15,110 --> 00:01:18,306
+Dalam fisika sinyal,
+membalik fasa 180 derajat ini
+
+28
+00:01:18,316 --> 00:01:20,890
+disebut dengan
+interferensi destruktif.
+
+29
+00:01:22,060 --> 00:01:24,930
+Kenapa tidak pakai filter
+statis seperti FIR dan
+
+30
+00:01:24,940 --> 00:01:25,940
+IIR saja?
+
+31
+00:01:26,610 --> 00:01:29,864
+Karena bising nyata terus
+berubah, menumpuk di bawah
+
+32
+00:01:29,874 --> 00:01:30,680
+1 kilohertz
+
+33
+00:01:30,690 --> 00:01:34,000
+dan bertumpuk dengan
+suara manusia di 85 hertz
+
+34
+00:01:34,010 --> 00:01:35,550
+sampai 4 kilohertz.
+
+35
+00:01:35,850 --> 00:01:39,210
+Saat kami uji pada
+klakson plus ucapan suara,
+
+36
+00:01:39,270 --> 00:01:43,117
+filter bandstop FIR statis
+malah memberi redaman minus
+
+37
+00:01:43,127 --> 00:01:46,210
+5,20 desibel dan merusak
+kejernihan ucapan.
+
+38
+00:01:46,470 --> 00:01:48,980
+Filter statis tidak bisa
+memilah bising dari suara
+
+39
+00:01:48,990 --> 00:01:49,850
+bicara.
+
+40
+00:01:51,050 --> 00:01:54,654
+Agar realistis, kami
+memodelkan fisika ruangan lewat
+
+41
+00:01:54,664 --> 00:01:55,338
+konvolusi
+
+42
+00:01:55,348 --> 00:01:56,380
+respons impuls
+
+43
+00:01:56,390 --> 00:02:00,555
+nyata dari MIT RIR. Gampangnya
+setiap ruangan memantulkan
+
+44
+00:02:00,565 --> 00:02:02,540
+suara dengan karakter unik
+
+45
+00:02:02,550 --> 00:02:05,490
+dan efek pantulan itu kami
+hitung lewat konvolusi.
+
+46
+00:02:05,770 --> 00:02:08,980
+Bising referensi melewati
+lintasan primer menuju mikrofon
+
+47
+00:02:08,990 --> 00:02:09,320
+error,
+
+48
+00:02:09,330 --> 00:02:12,267
+sementara gelombang
+anti-noise dari speaker peredam
+
+49
+00:02:12,277 --> 00:02:13,303
+melewati lintasan
+
+50
+00:02:13,313 --> 00:02:13,970
+sekunder
+
+51
+00:02:14,150 --> 00:02:16,870
+sebelum bertemu dengan
+telinga pendengar.
+
+52
+00:02:19,130 --> 00:02:22,865
+Semua audio kami seragamkan
+menjadi mono WAV 16
+
+53
+00:02:22,875 --> 00:02:25,100
+kilohertz berdurasi 10 detik.
+
+54
+00:02:25,110 --> 00:02:28,940
+Kami menyusun 17 skenario
+dari DEMAND, ESC-50,
+
+55
+00:02:28,950 --> 00:02:29,950
+LibriSpeech,
+
+56
+00:02:29,960 --> 00:02:34,316
+dan MIT RIR, ditambah
+dengan 3 skenario berbahasa
+
+57
+00:02:34,326 --> 00:02:38,843
+Indonesia yang kami ambil
+sendiri sebagai uji untuk
+
+58
+00:02:38,853 --> 00:02:40,650
+sistem ini bekerja.
+
+59
+00:02:41,007 --> 00:02:44,947
+Sekarang mari kita bahas
+otaknya, yaitu filter adaptif
+
+60
+00:02:44,957 --> 00:02:47,787
+yang memperbarui bobotnya
+setiap sampel agar error
+
+61
+00:02:47,797 --> 00:02:48,417
+mengecil.
+
+62
+00:02:48,717 --> 00:02:52,447
+Kami memilih struktur filter
+FIR adaptif karena semua
+
+63
+00:02:52,457 --> 00:02:55,597
+pole-nya berada tepat
+di titik nol bidang Z,
+
+64
+00:02:55,817 --> 00:02:58,917
+sehingga sistem selalu
+stabil dibanding IIR.
+
+65
+00:02:59,317 --> 00:03:03,184
+Namun, saat algoritma dasar
+LMS dan NLMS dijalankan
+
+66
+00:03:03,194 --> 00:03:07,309
+langsung pada lintasan akustik
+nyata, keduanya divergen
+
+67
+00:03:07,319 --> 00:03:07,838
+dengan
+
+68
+00:03:07,848 --> 00:03:11,221
+redaman minus 7,76 dan
+minus 22,34 desibel di
+
+69
+00:03:11,231 --> 00:03:12,357
+ruang kantor.
+
+70
+00:03:12,487 --> 00:03:16,698
+Algoritma RLS memang stabil
+di 5,85 desibel, tetapi
+
+71
+00:03:16,708 --> 00:03:20,216
+butuh waktu 0,63 detik
+atau 10 kali lebih
+
+72
+00:03:20,226 --> 00:03:21,737
+lambat dari FxLMS.
+
+73
+00:03:21,747 --> 00:03:25,487
+Solusinya adalah
+Filtered-x LMS atau FxLMS.
+
+74
+00:03:25,497 --> 00:03:28,397
+Sebelum memperbarui bobot,
+FxLMS menyaring sinyal
+
+75
+00:03:28,407 --> 00:03:29,460
+referensi memakai
+
+76
+00:03:29,470 --> 00:03:32,733
+estimasi lintasan sekunder
+agar fasanya sinkron dengan
+
+77
+00:03:32,743 --> 00:03:33,207
+ruangan.
+
+78
+00:03:33,217 --> 00:03:38,364
+Di bising kantor, FxLMS
+meredam hingga 16,74 desibel
+
+79
+00:03:38,374 --> 00:03:40,617
+hanya dalam 0,05 detik.
+
+80
+00:03:40,627 --> 00:03:44,406
+Tapi sayangnya, FxLMS satu
+pita mempunyai kelemahan di
+
+81
+00:03:44,416 --> 00:03:48,357
+ruangan bergema panjang,
+sehingga kami membuat modifikasi
+
+82
+00:03:48,367 --> 00:03:48,912
+pertama
+
+83
+00:03:48,922 --> 00:03:51,287
+yaitu Hybrid 3-Band
+Subband-FxLMS.
+
+84
+00:03:51,387 --> 00:03:55,667
+Filter bank FIR linear-phase
+memecah sinyal ke pita
+
+85
+00:03:55,677 --> 00:03:59,645
+rendah 0 sampai 500
+hertz, menengah 500 sampai
+
+86
+00:03:59,655 --> 00:04:03,155
+2000 hertz, dan tinggi
+di atas 2000 hertz,
+
+87
+00:04:03,165 --> 00:04:05,847
+masing-masing
+beradaptasi sendiri.
+
+88
+00:04:05,857 --> 00:04:11,841
+Di kantor bergema panjang,
+Subband-FxLMS meredam 12,30
+
+89
+00:04:11,851 --> 00:04:12,759
+desibel,
+
+90
+00:04:12,769 --> 00:04:17,297
+mengungguli FxLMS
+biasa di 8,57 desibel.
+
+91
+00:04:17,307 --> 00:04:21,660
+Modifikasi kedua untuk
+kondisi ekstrem seperti klakson
+
+92
+00:04:21,670 --> 00:04:22,368
+mendadak
+
+93
+00:04:22,378 --> 00:04:26,727
+atau double-talk ucapan adalah
+Robust-VSS dan Leaky-FxLMS.
+
+94
+00:04:26,737 --> 00:04:30,764
+Saat error melonjak, VSS
+otomatis mengerem adaptasi,
+
+95
+00:04:30,774 --> 00:04:31,319
+fungsi
+
+96
+00:04:31,329 --> 00:04:35,503
+tanh memotong lonjakan lewat
+soft-clipping, dan faktor
+
+97
+00:04:35,513 --> 00:04:35,984
+leaky
+
+98
+00:04:35,994 --> 00:04:40,207
+menjaga bobot tetap aman
+tanpa merusak suara vokal.
+
+99
+00:04:40,547 --> 00:04:43,501
+Bagian yang paling krusial
+adalah menguji kapan ANC
+
+100
+00:04:43,511 --> 00:04:46,306
+gagal total. Secara teori,
+FxLMS hanya tahan galat
+
+101
+00:04:46,316 --> 00:04:48,777
+fasa lintasan sekunder
+di bawah 90 derajat.
+
+102
+00:04:48,787 --> 00:04:52,377
+Begitu melewati 90 derajat,
+anti-noise berbalik menguatkan
+
+103
+00:04:52,387 --> 00:04:52,677
+bising
+
+104
+00:04:52,687 --> 00:04:54,747
+menjadi interferensi
+konstruktif.
+
+105
+00:04:55,947 --> 00:04:59,317
+Di skenario S4, kami
+menggeser galat fasa dari
+
+106
+00:04:59,327 --> 00:05:01,257
+0 sampai 120 derajat.
+
+107
+00:05:01,267 --> 00:05:05,771
+Dari 15,43 desibel di
+0 derajat, redaman FxLMS
+
+108
+00:05:05,781 --> 00:05:09,487
+turun ke 11,01
+desibel di 90 derajat,
+
+109
+00:05:09,717 --> 00:05:13,640
+anjlok ke 3,33 desibel
+di 105 derajat, lalu
+
+110
+00:05:13,650 --> 00:05:17,827
+meledak ke minus 17,69
+desibel di 120 derajat,
+
+111
+00:05:17,837 --> 00:05:23,307
+bersama Subband di
+minus 21,02 desibel.
+
+112
+00:05:23,317 --> 00:05:27,704
+Hebatnya Robust-VSS-Leaky-FxLMS
+tetap terkendali tanpa
+
+113
+00:05:27,714 --> 00:05:29,277
+divergen di minus
+
+114
+00:05:29,287 --> 00:05:30,477
+0,25 desibel.
+
+115
+00:05:31,447 --> 00:05:34,703
+Kami juga menguji batas
+perangkat keras ADC di
+
+116
+00:05:34,713 --> 00:05:35,537
+skenario S4.
+
+117
+00:05:35,547 --> 00:05:38,257
+Ibarat foto yang resolusinya
+diturunkan sampai pecah,
+
+118
+00:05:38,267 --> 00:05:41,710
+suara yang direkam
+dari 16 bit ke 4
+
+119
+00:05:41,720 --> 00:05:46,004
+bit mengalami penurunan
+SQNR dari 83,31 ke 11,06
+
+120
+00:05:46,014 --> 00:05:46,717
+desibel
+
+121
+00:05:46,727 --> 00:05:49,797
+atau turun sekitar 6
+desibel per bit, sehingga
+
+122
+00:05:49,807 --> 00:05:53,287
+redaman FxLMS tergerus
+ke 7,40 desibel.
+
+123
+00:05:53,487 --> 00:05:56,454
+Saat laju cuplik diturunkan
+ke 4 kilohertz tanpa
+
+124
+00:05:56,464 --> 00:05:59,377
+filter anti-aliasing,
+energi aliasing alias lipatan
+
+125
+00:05:59,387 --> 00:06:04,470
+frekuensi palsu melonjak
+dari minus 262,2 ke minus
+
+126
+00:06:04,480 --> 00:06:05,847
+15,1 desibel.
+
+127
+00:06:06,187 --> 00:06:09,966
+Selanjutnya saya akan mendemokan
+kode GitHub dan aplikasi
+
+128
+00:06:09,976 --> 00:06:13,143
+Streamlit yang akan dibuat.
+Pada folder src, tiap
+
+129
+00:06:13,153 --> 00:06:16,840
+modul terpisah rapi berupa
+acoustic_paths untuk konvolusi,
+
+130
+00:06:16,850 --> 00:06:17,665
+adc_simulator
+
+131
+00:06:17,675 --> 00:06:18,917
+untuk kuantisasi,
+
+132
+00:06:19,117 --> 00:06:22,957
+static_filters untuk
+pembanding FIR dan IIR, serta
+
+133
+00:06:22,967 --> 00:06:23,947
+adaptive_core
+
+134
+00:06:23,957 --> 00:06:27,397
+dan novel_anc yang
+dipercepat dengan Numba.
+
+135
+00:06:27,777 --> 00:06:32,737
+Semua itu terhubung ke
+folder app/streamlit_app.py.
+
+136
+00:06:32,950 --> 00:06:35,940
+Di tab pertama Live
+ANC Studio, kita bisa
+
+137
+00:06:35,950 --> 00:06:39,910
+memilih 17 skenario atau
+unggah file WAV sendiri.
+
+138
+00:06:40,870 --> 00:06:44,385
+Jadi mari kita uji
+skenario kantor noise dengan
+
+139
+00:06:44,395 --> 00:06:48,384
+memakai FxLMS dan pasang
+earphone kalian dan dengarkan
+
+140
+00:06:48,394 --> 00:06:49,110
+bedanya.
+
+141
+00:06:49,420 --> 00:06:52,590
+Dan ini suara bising
+kantor sebelum ANC.
+
+142
+00:06:58,170 --> 00:07:01,560
+Dan ini hasilnya
+setelah diproses FxLMS.
+
+143
+00:07:06,753 --> 00:07:09,253
+Suara dengung rendahnya
+langsung turun jauh.
+
+144
+00:07:09,263 --> 00:07:13,297
+Pada grafik Welch PSD
+dan spektrogram STFT, area
+
+145
+00:07:13,307 --> 00:07:17,023
+energi rendah yang
+terang langsung meredup.
+
+146
+00:07:18,153 --> 00:07:21,555
+Mari sekarang kita dengarkan
+rekaman jalanan lokal yang
+
+147
+00:07:21,565 --> 00:07:24,766
+bercampur dengan ucapan
+bahasa Indonesia di skenario
+
+148
+00:07:24,776 --> 00:07:25,913
+P2_primary_jalanan.
+
+149
+00:07:31,000 --> 00:07:34,403
+Dan untuk hasilnya, setelah
+FxLMS meredam bising jalanan,
+
+150
+00:07:35,493 --> 00:07:36,753
+berupa seperti ini.
+
+151
+00:07:41,963 --> 00:07:47,068
+Didapat FxLMS meredam 5,28
+desibel dan menaikkan skor
+
+152
+00:07:47,078 --> 00:07:49,893
+kejelasan ucapan STOI ke 0,52.
+
+153
+00:07:49,903 --> 00:07:53,853
+Sedangkan FIR statis
+malah turun ke minus 4,20
+
+154
+00:07:53,863 --> 00:07:56,063
+desibel dengan STOI 0,38.
+
+155
+00:07:57,203 --> 00:08:00,665
+Pada menu tab kedua,
+Multi-Method Benchmark, kita bisa
+
+156
+00:08:00,675 --> 00:08:04,261
+mengadu empat algoritma
+sekaligus lewat kurva MSE dan
+
+157
+00:08:04,271 --> 00:08:05,273
+tabel metrik.
+
+158
+00:08:05,283 --> 00:08:08,717
+Lalu pada tab ketiga,
+Failure Mode and ADC
+
+159
+00:08:08,727 --> 00:08:12,760
+Stress Lab, kita jalankan
+sweep fasa untuk melihat
+
+160
+00:08:12,770 --> 00:08:17,250
+redaman jatuh melewati 90
+derajat, lengkap dengan slider
+
+161
+00:08:17,260 --> 00:08:19,833
+delay, 4-bit ADC,
+dan anti-aliasing.
+
+162
+00:08:19,843 --> 00:08:23,077
+Dan pada tab terakhir
+keempat, Filter and Z-Plane
+
+163
+00:08:23,087 --> 00:08:26,818
+Inspector, kita bisa melihat
+langsung posisi pole-zero di
+
+164
+00:08:26,828 --> 00:08:30,123
+lingkaran satuan bidang
+Z, serta respons 3 pita
+
+165
+00:08:30,133 --> 00:08:31,083
+filter bank.
+
+166
+00:08:31,356 --> 00:08:34,646
+Kesimpulan dari proyek kami,
+tidak ada satu algoritma
+
+167
+00:08:34,656 --> 00:08:35,836
+untuk semua kondisi:
+
+168
+00:08:36,196 --> 00:08:40,212
+FxLMS kuat di bising
+stabil, Subband unggul di
+
+169
+00:08:40,222 --> 00:08:44,760
+gema panjang, dan Robust-VSS
+menyelamatkan sistem dari
+
+170
+00:08:44,770 --> 00:08:45,364
+impuls
+
+171
+00:08:45,374 --> 00:08:46,036
+keras.
+
+172
+00:08:46,626 --> 00:08:50,353
+Keberhasilan ANC menuntut
+akurasi fasa di bawah 90
+
+173
+00:08:50,363 --> 00:08:54,225
+derajat, serta resolusi ADC
+dan juga sistem filtering
+
+174
+00:08:54,235 --> 00:08:56,106
+anti-aliasing yang cukup.
+
+175
+00:08:56,976 --> 00:09:01,040
+Demikian pemaparan kami,
+seluruh kode, dataset terkurasi,
+
+176
+00:09:01,050 --> 00:09:01,353
+dan
+
+177
+00:09:01,363 --> 00:09:05,358
+aplikasi Streamlit dapat
+diakses pada link repository
+
+178
+00:09:05,368 --> 00:09:06,020
+Kelompok
+
+179
+00:09:06,030 --> 00:09:08,286
+10 pada tautan di deskripsi,
+
+180
+00:09:08,296 --> 00:09:09,996
+sekian dari kami. Terima kasih.

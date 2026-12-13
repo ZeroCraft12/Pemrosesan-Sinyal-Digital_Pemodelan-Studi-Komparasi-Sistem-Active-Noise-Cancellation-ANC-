@@ -17,9 +17,12 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from experiments.mock_engine import jalankan_mesin_tiruan  # noqa: E402
 from experiments.run_benchmark import (  # noqa: E402
+    _REGISTRI_ALGORITMA,
     cari_file_skenario,
     jalankan_benchmark,
     muat_skenario,
+    simpan_audio_skenario,
+    sweep_adc,
 )
 from src.metrics import (  # noqa: E402
     evaluasi_hasil_anc,
@@ -310,3 +313,69 @@ def test_metadata_supports_uploaded_and_npz_scenarios(wrap):
     from src.metrics import urai_meta_json
     meta = {'source_type': 'speech_noise_mix', 'snr_in_db': -5.0}
     assert urai_meta_json(wrap(json.dumps(meta))) == meta
+
+
+def test_simpan_audio_skenario_skips_and_removes_diverged_after_wav(tmp_path: Path) -> None:
+    """Run divergen tidak boleh mengekspor __after.wav dan berkas lama harus dihapus."""
+    skenario = _skenario_tiny(n=1024)
+    dir_audio = tmp_path / "audio"
+    dir_audio.mkdir(parents=True, exist_ok=True)
+
+    # Buat berkas __after.wav lama untuk run yang divergen agar diuji penghapusannya
+    stale_after = dir_audio / "tiny__NLMS__after.wav"
+    stale_after.write_bytes(b"stale-wav-placeholder")
+
+    hasil_konvergen = jalankan_mesin_tiruan(skenario["x"], skenario["d"], M=16, seed=1)
+    hasil_konvergen["name"] = "FxLMS"
+
+    hasil_divergen = jalankan_mesin_tiruan(
+        skenario["x"], skenario["d"], M=16, seed=1, diverged=True
+    )
+    hasil_divergen["name"] = "NLMS"
+
+    simpan_audio_skenario(skenario, [hasil_konvergen, hasil_divergen], dir_audio)
+
+    assert (dir_audio / "tiny__before.wav").exists()
+    assert (dir_audio / "tiny__FxLMS__after.wav").exists()
+    assert not stale_after.exists()
+
+
+def test_sweep_adc_keeps_physical_disturbance_fixed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """sweep_adc hanya mendegradasi referensi x, sementara gangguan fisik d tetap."""
+    import config
+
+    skenario = _skenario_tiny(n=2048)
+    d_phys = np.asarray(skenario["d"], dtype=np.float64)
+    x_orig = np.asarray(skenario["x"], dtype=np.float64)
+    recorded_x: list[np.ndarray] = []
+    recorded_d: list[np.ndarray] = []
+
+    def spy_anc(
+        x: np.ndarray,
+        d: np.ndarray,
+        h_s: np.ndarray,
+        h_s_hat: np.ndarray,
+    ) -> dict:
+        recorded_x.append(np.asarray(x, dtype=np.float64).copy())
+        recorded_d.append(np.asarray(d, dtype=np.float64).copy())
+        return {
+            "e": 0.1 * np.asarray(d, dtype=np.float64),
+            "diverged": False,
+        }
+
+    monkeypatch.setitem(_REGISTRI_ALGORITMA, "Spy-ANC", (spy_anc, {}))
+    df = sweep_adc(skenario, "Spy-ANC")
+
+    expected_runs = len(config.ADC_BIT_DEPTHS) + 2 * len(config.ADC_DOWNSAMPLE_TARGETS)
+    assert len(df) == expected_runs
+    assert len(recorded_d) == expected_runs
+
+    for d_in in recorded_d:
+        assert np.array_equal(d_in, d_phys)
+
+    # Pastikan sinyal referensi x memang terdegradasi pada kasus kuantisasi rendah & downsampling
+    assert any(not np.allclose(x_in, x_orig) for x_in in recorded_x)
+
+    # Evaluasi redaman juga memakai d_phys (e = 0.1 * d_phys -> 20 dB)
+    for atten in df["attenuation_db"]:
+        assert atten == pytest.approx(20.0, abs=1e-6)

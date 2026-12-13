@@ -132,22 +132,49 @@ def gambar_spektrogram(
     judul: str = "Spectrogram Before vs After",
     simpan_ke: str | Path | None = None,
 ) -> plt.Figure:
-    """Spektrogram STFT sinyal awal dan residual, ditumpuk atas-bawah."""
+    """Spektrogram STFT sinyal awal dan residual dengan skala dB dan colormap bersama."""
     sinyal_d, sinyal_e = ambil_sampel_valid(d), ambil_sampel_valid(e)
     n = min(sinyal_d.size, sinyal_e.size)
 
     fig, axes = plt.subplots(2, 1, figsize=(9, 5.6), sharex=True, sharey=True)
-    nperseg = int(min(512, max(64, n // 16)))
-    konfigurasi = (
-        (axes[0], sinyal_d[:n], "Before (d)", "magma"),
-        (axes[1], sinyal_e[:n], "After (e)", "viridis"),
+    nperseg = int(min(n, min(512, max(64, n // 16)))) if n > 0 else 64
+    noverlap = int(min(nperseg - 1, nperseg * 3 // 4)) if nperseg > 1 else 0
+
+    frek_d, waktu_d, sxx_d = signal.spectrogram(
+        sinyal_d[:n], fs=fs, nperseg=nperseg, noverlap=noverlap
     )
-    for ax, sinyal, label, peta_warna in konfigurasi:
-        frek, waktu, sxx = signal.spectrogram(
-            sinyal, fs=fs, nperseg=nperseg, noverlap=nperseg * 3 // 4
+    frek_e, waktu_e, sxx_e = signal.spectrogram(
+        sinyal_e[:n], fs=fs, nperseg=nperseg, noverlap=noverlap
+    )
+    db_d = 10.0 * np.log10(np.maximum(sxx_d, 0.0) + 1e-18)
+    db_e = 10.0 * np.log10(np.maximum(sxx_e, 0.0) + 1e-18)
+
+    # pakai batas dB bersama supaya perubahan energi Before vs After bisa dibanding langsung
+    gabungan = np.concatenate([db_d.ravel(), db_e.ravel()])
+    nilai_valid = gabungan[np.isfinite(gabungan)]
+    if nilai_valid.size > 0:
+        vmax = float(np.percentile(nilai_valid, 99.5))
+        vmin = max(vmax - 80.0, float(np.percentile(nilai_valid, 2.0)))
+        if not np.isfinite(vmin) or not np.isfinite(vmax) or vmax <= vmin:
+            vmin, vmax = -120.0, 0.0
+    else:
+        vmin, vmax = -120.0, 0.0
+
+    peta_warna = "magma"
+    konfigurasi = (
+        (axes[0], waktu_d, frek_d, db_d, "Before (d)"),
+        (axes[1], waktu_e, frek_e, db_e, "After (e)"),
+    )
+    for ax, waktu, frek, sxx_db, label in konfigurasi:
+        mesh = ax.pcolormesh(
+            waktu,
+            frek,
+            sxx_db,
+            shading="auto",
+            cmap=peta_warna,
+            vmin=vmin,
+            vmax=vmax,
         )
-        mesh = ax.pcolormesh(waktu, frek, 10.0 * np.log10(sxx + 1e-18),
-                             shading="auto", cmap=peta_warna)
         ax.set_ylabel("Frequency (Hz)")
         ax.set_title(label)
         fig.colorbar(mesh, ax=ax, pad=0.01, label="dB")

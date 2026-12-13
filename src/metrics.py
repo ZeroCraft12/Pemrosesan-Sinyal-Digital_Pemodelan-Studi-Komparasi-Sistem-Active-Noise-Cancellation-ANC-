@@ -150,13 +150,19 @@ def hitung_waktu_konvergensi_ms(
     fraksi_awal: float = 0.05,
     fraksi_tunak: float = 0.10,
     fraksi_target: float = 0.90,
+    hold_ms: float = 50.0,
 ) -> float:
     """Cari T90: waktu (ms) yang dibutuhkan MSE mse_halus buat turun 90% ke keadaan tunak.
 
     MSE dihaluskan moving average. Level awal = rata-rata 5% sampel pertama,
-    level tunak = rata-rata 10% sampel terakhir. Balikin ``inf`` kalau target
-    nggak pernah tercapai atau sinyalnya terlalu pendek/degenerate.
+    level tunak = rata-rata 10% sampel terakhir. MSE halus harus bertahan di
+    bawah target secara kontinu minimal selama ``hold_ms`` milidetik agar
+    penurunan sesaat tidak terbaca sebagai konvergensi. Balikin ``inf`` kalau
+    target nggak pernah bertahan atau sinyalnya terlalu pendek/degenerate.
     """
+    if float(fs) <= 0.0:
+        return float("inf")
+
     mse = ratakan_float64(mse_inst)
     mse = mse[np.isfinite(mse)]
     if mse.size < 8:
@@ -164,6 +170,8 @@ def hitung_waktu_konvergensi_ms(
 
     jendela = max(1, int(round(float(fs) * float(smooth_ms) / 1000.0)))
     if jendela > 1:
+        if mse.size < jendela:
+            return float("inf")
         kernel = np.ones(jendela, dtype=np.float64) / jendela
         mse_halus = np.convolve(mse, kernel, mode="valid")
     else:
@@ -185,8 +193,24 @@ def hitung_waktu_konvergensi_ms(
     if level_tunak >= level_awal or penurunan <= 0.05 * max(abs(level_awal), EPS):
         return float("inf")
 
+    hold_samples = (
+        max(1, int(round(float(fs) * float(hold_ms) / 1000.0)))
+        if float(hold_ms) > 0.0
+        else 1
+    )
+    if mse_halus.size < hold_samples:
+        return float("inf")
+
     target = level_awal - float(fraksi_target) * (level_awal - level_tunak)
-    indeks_tercapai = np.flatnonzero(mse_halus <= target)
+    di_bawah = (mse_halus <= target).astype(np.int64)
+    jumlah_kumulatif = np.empty(di_bawah.size + 1, dtype=np.int64)
+    jumlah_kumulatif[0] = 0
+    np.cumsum(di_bawah, out=jumlah_kumulatif[1:])
+    panjang_bertahan = (
+        jumlah_kumulatif[hold_samples:]
+        - jumlah_kumulatif[: di_bawah.size - hold_samples + 1]
+    )
+    indeks_tercapai = np.flatnonzero(panjang_bertahan == hold_samples)
     if indeks_tercapai.size == 0:
         return float("inf")
 
@@ -250,6 +274,11 @@ def evaluasi_hasil_anc(hasil: dict[str, Any], skenario: dict[str, Any]) -> dict[
     sinyal_e = ratakan_float64(hasil["e"])
     fs = int(np.asarray(skenario.get("fs", FS)).item())
 
+    sinyal_e_valid = potong_sebelum_tak_valid(sinyal_e)[0]
+    valid_samples = int(sinyal_e_valid.size)
+    total_samples = int(sinyal_e.size)
+    valid_duration_sec = float(valid_samples / float(fs)) if fs > 0 else float("nan")
+
     raw_s = skenario.get("s")
     sinyal_s = None if raw_s is None else ratakan_float64(raw_s)
     ada_ucapan = sinyal_s is not None and float(np.sum(sinyal_s**2)) > EPS
@@ -284,6 +313,9 @@ def evaluasi_hasil_anc(hasil: dict[str, Any], skenario: dict[str, Any]) -> dict[
         "method": str(hasil.get("name", "unknown")),
         "runtime_sec": float(hasil.get("runtime_sec", float("nan"))),
         "diverged": bool(hasil.get("diverged", False)),
+        "valid_samples": valid_samples,
+        "total_samples": total_samples,
+        "valid_duration_sec": valid_duration_sec,
         "noise_attenuation_db": hitung_redaman(
             sinyal_d, sinyal_e, sinyal_s if ada_ucapan else None
         ),

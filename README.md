@@ -10,9 +10,9 @@
 ### Anggota Kelompok & Pembagian Peran
 | No | Nama Lengkap | NIM | Peran Teknis |
 | :-: | :--- | :--- | :--- |
-| 1 | **Fathan Faqrurozi** *(Ketua / Anggota 1)* | `2501554107` | *Data, Preprocessing, Acoustic Path & ADC Stress Engineer* |
+| 1 | **Fathan Faqrurozi** *(Ketua / Anggota 1)* | `25031554107` | *Data, Preprocessing, Acoustic Path & ADC Stress Engineer* |
 | 2 | **Najwan Farhan Kusuma** *(Anggota 2, kelas 2025B)* | `25031554045` | *Core DSP & Adaptive ANC Algorithm Developer* |
-| 3 | **Muhammad Irfan Pratama** *(Anggota 3)* | `2501554135` | *Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer* |
+| 3 | **Muhammad Irfan Pratama** *(Anggota 3)* | `25031554135` | *Evaluation Metrics, Visualization, Benchmark & Streamlit Sandbox Developer* |
 
 ---
 
@@ -25,10 +25,10 @@ PSD_UAS/
 ├── data_raw/                       # Cache unduhan mentah (di-ignore Git; arsip di Google Drive)
 ├── data/
 │   ├── LINK_DATA_RAW.txt           # Tautan Google Drive arsip data_raw/ & scenarios_extended/
-│   ├── secondary_curated/          # Dataset sekunder terkurasi (< 7.5 MB): noise/, speech/, rir/, manifest.json
-│   ├── primary/                    # Slot plug-in rekaman lokal (.wav) + README_RECORDING.md
-│   ├── scenarios/                  # Paket skenario uji standar S1-S5 (.npz) + scenarios_summary.json
-│   └── scenarios_extended/         # Paket skenario extended (di-ignore Git)
+│   ├── secondary_curated/          # Dataset sekunder terkurasi (< 8 MB): noise/, speech/, rir/, manifest.json
+│   ├── primary/                    # 5 rekaman lokal aktif (.wav) + README_RECORDING.md
+│   ├── scenarios/                  # 9 paket skenario inti (6 S1-S5 + 3 primer P1-P3) (.npz) + scenarios_summary.json
+│   └── scenarios_extended/         # 8 paket skenario extended (di-ignore Git; opsional untuk total 17 skenario)
 ├── src/
 │   ├── __init__.py
 │   ├── audio_loader.py             # Anggota 1: load, resample 16k, normalisasi, auto-scan primary/
@@ -36,24 +36,42 @@ PSD_UAS/
 │   ├── acoustic_paths.py           # Anggota 1: RIR loader, konvolusi P(z)/S(z), phase error & delay
 │   ├── static_filters.py           # Anggota 2: desain FIR/IIR dan analisis respons/pole-zero
 │   ├── adaptive_core.py            # Anggota 2: LMS, NLMS, RLS, FxLMS dengan Numba
-│   └── novel_anc.py                # Anggota 2: Subband FxLMS dan Robust VSS-Leaky FxLMS
+│   ├── novel_anc.py                # Anggota 2: Subband FxLMS dan Robust VSS-Leaky FxLMS
+│   ├── metrics.py                  # Anggota 3: evaluasi redaman, Delta-SNR, PSD pita, T90, STOI, LSD
+│   └── visualizer.py               # Anggota 3: visualisasi laporan 300 DPI (kurva belajar, PSD, spektrogram, heatmap)
 ├── experiments/
 │   ├── download_datasets.py        # Anggota 1: akuisisi hemat kuota DEMAND, ESC-50, LibriSpeech, MIT RIR
-│   └── build_scenarios.py          # Anggota 1: generator paket skenario Kontrak 2 (.npz)
+│   ├── build_scenarios.py          # Anggota 1: generator paket skenario Kontrak 2 (.npz)
+│   ├── run_benchmark.py            # Anggota 3: runner benchmark batch 8 metode & failure mode Pilar 3
+│   └── mock_engine.py              # Helper simulasi ringan untuk pengembangan
+├── app/
+│   ├── streamlit_app.py            # Anggota 3: ANC Audio Sandbox interaktif (Streamlit)
+│   ├── charts.py                   # Visualisasi Plotly interaktif (Before vs After)
+│   ├── synced_player.py            # Pemutar audio sinkron
+│   └── theme.py                    # Konfigurasi tampilan Streamlit
 ├── notebooks/
+│   ├── 00_main_anc_psd.ipynb                # Notebook utama terpadu (§0-§9; mendukung mode core-only 9 / penuh 17 skenario)
 │   ├── 01_anggota1_data_adc_acoustic.ipynb  # Audit dataset, SQNR/aliasing, dan batas fasa 90 deg
-│   └── 02_najwan_algoritma_anc.ipynb       # Eksperimen dan interpretasi bagian Najwan, 2025B
+│   └── 02_najwan_algoritma_anc.ipynb        # Eksperimen dan interpretasi bagian Najwan, 2025B
 ├── tests/
 │   ├── test_contracts.py           # Validasi skema Kontrak 2 (.npz) & Kontrak 3 (hasil algoritma)
 │   ├── test_anggota1.py            # Unit test modul audio_loader, adc_simulator, acoustic_paths
 │   ├── test_algorithms.py          # Skenario sintetis dan kriteria penerimaan Anggota 2
 │   ├── test_adaptive_core.py       # Regresi guard, RLS, lintasan sekunder, dan data nyata
 │   ├── test_static_filters.py      # Desain dan analisis filter statis
-│   └── test_novel_anc.py            # Kontrak algoritma inovasi
+│   ├── test_novel_anc.py           # Kontrak algoritma inovasi
+│   ├── test_anggota3.py            # Unit test metrik, visualisasi, dan runner benchmark Anggota 3
+│   └── test_streamlit_app.py       # Pengujian helper & state Streamlit Sandbox
 ├── results/
+│   ├── benchmark_summary.csv       # Ringkasan metrik benchmark 8 metode x 17 skenario
+│   ├── failure_mode_phase.csv      # Hasil sapuan galat fasa Pilar 3A (S4)
+│   ├── failure_mode_adc.csv        # Hasil sapuan degradasi ADC Pilar 3B (S5)
+│   ├── figures/                    # Grafik laporan 300 DPI
+│   ├── audio/                      # Sampel WAV before/after run konvergen (di-ignore Git)
 │   └── audio_preview/              # Preview WAV sinyal target d[n] (di-ignore Git)
 └── docs/
     ├── references/                 # Blueprint induk, rencana kerja, pedoman UAS, slide proposal
+    ├── AUDIT_TEMUAN_DAN_REKOMENDASI.md
     └── Laporan_Logbook_Progress_PSD_ANC.*
 ```
 
@@ -81,7 +99,7 @@ Seluruh algoritma filter statis maupun adaptif menerima `(x, d, h_s, h_s_hat, **
 
 ---
 
-## 4. Panduan Instalasi & Perintah Anggota 1
+## 4. Panduan Instalasi, Mode Eksekusi & Perintah Proyek
 
 ### Instalasi Environment (Python 3.12 + `uv`)
 ```powershell
@@ -89,20 +107,32 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 ```
 
-### Menjalankan Pipeline Data & Verifikasi (Anggota 1)
+### Mode Core-Only vs Mode Lengkap (Extended)
+* **Mode Core-Only (9 skenario inti, langsung siap dari clone Git):** `data/scenarios/` berisi 6 skenario sekunder (`S1–S5`) dan 3 skenario primer lokal (`P1–P3`). Notebook utama [`notebooks/00_main_anc_psd.ipynb`](notebooks/00_main_anc_psd.ipynb) otomatis mendeteksi ketiadaan `data/scenarios_extended/` dan tetap berjalan penuh pada 9 skenario inti.
+* **Mode Lengkap (17 skenario = 9 inti + 8 extended):** Tambahkan 8 paket di `data/scenarios_extended/` dengan mengunduh arsip dari [`data/LINK_DATA_RAW.txt`](data/LINK_DATA_RAW.txt) atau membangkitkannya ulang melalui `experiments\build_scenarios.py --extended`.
+
+### Menjalankan Pipeline Data, Benchmark, Pengujian & Aplikasi
 > **Arsip Dataset Mentah (`data_raw/` & `scenarios_extended/`):** File mentah berukuran besar (~830 MB Mode Extended) dikecualikan dari Git melalui `.gitignore`. Tautan arsip lengkap tersedia di [`data/LINK_DATA_RAW.txt`](data/LINK_DATA_RAW.txt) atau langsung melalui [Google Drive `data_raw/` Kelompok 10](https://drive.google.com/drive/folders/1SNF4-sMIj_Z1V7TTQYXt8c88asdmuIj1?usp=sharing).
 
 1. **Unduh & kurasi dataset sekunder** (DEMAND 16k, ESC-50, LibriSpeech `test.clean`, MIT RIR):
    ```powershell
    .\.venv\Scripts\python.exe experiments\download_datasets.py --mode extended
    ```
-2. **Bangun paket skenario `.npz`** (S1–S5 standar + extended + *auto-scan* `data/primary/` jika tersedia):
+2. **Bangun paket skenario `.npz`** (9 skenario inti `S1–S5` + `P1–P3`, serta 8 skenario extended dengan flag `--extended`):
    ```powershell
    .\.venv\Scripts\python.exe experiments\build_scenarios.py --extended
    ```
-3. **Jalankan pengujian kontrak & modul DSP Anggota 1**:
+3. **Jalankan benchmark batch 8 metode & failure mode Pilar 3** (`results/`):
    ```powershell
-   .\.venv\Scripts\pytest.exe -v tests\test_contracts.py tests\test_anggota1.py
+   .\.venv\Scripts\python.exe experiments\run_benchmark.py --include-primary --include-extended
+   ```
+4. **Jalankan seluruh pengujian otomatis**:
+   ```powershell
+   .\.venv\Scripts\pytest.exe -v
+   ```
+5. **Jalankan ANC Audio Sandbox interaktif (Streamlit)**:
+   ```powershell
+   .\.venv\Scripts\streamlit.exe run app\streamlit_app.py
    ```
 
 ---
@@ -111,8 +141,9 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 
 Identitas: **25031554045, kelas 2025B**. Notebook
 [`notebooks/02_najwan_algoritma_anc.ipynb`](notebooks/02_najwan_algoritma_anc.ipynb)
-memuat metode, respons filter, eksperimen sintetis, enam skenario data nyata,
-dan interpretasi hasil. Implementasi algoritma tetap berada di `src/`.
+memuat metode, respons filter, eksperimen sintetis, sembilan skenario inti data nyata
+(6 sekunder `S1–S5` + 3 primer lokal `P1–P3`), dan interpretasi hasil. Implementasi
+algoritma tetap berada di `src/`.
 
 Di Linux/WSL, siapkan Python dan jalankan seluruh pengujian:
 
@@ -164,9 +195,11 @@ default (`0.003958`); redaman Subband pada 7–9.5 detik menjadi sekitar 28.2 dB
 Komprominya, MSE pada 0–0.1 detik naik dari sekitar `0.215` menjadi `0.394`.
 Hasil ini berlaku untuk skenario sintetis seed 42 yang diuji, bukan jaminan
 konvergensi lebih cepat pada semua sinyal atau seed.
-Redaman pada S3 dihitung terhadap `e - s` untuk memisahkan ucapan
+Redaman pada skenario berucapan (`S3` dan `P1–P3`) dihitung terhadap `e - s` untuk memisahkan ucapan
 bersih dari residual bising; rasio daya `d/e` saja bukan ukuran kualitas ucapan.
-Data primer dan skenario extended yang belum tersedia tidak diklaim sudah diuji.
+Notebook Anggota 2 memindai 9 paket inti di `data/scenarios/` (`S1–S5` dan `P1–P3`), sedangkan
+8 skenario extended di `data/scenarios_extended/` dievaluasi di notebook utama (`notebooks/00_main_anc_psd.ipynb`)
+dan benchmark batch bila tersedia.
 
 ---
 
