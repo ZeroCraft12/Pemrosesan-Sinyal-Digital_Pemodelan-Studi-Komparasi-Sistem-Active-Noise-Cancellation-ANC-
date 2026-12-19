@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Jika Anda menggunakan kode, skenario, atau hasil benchmark ini, mohon kutip metadata di bawah."
+title: "Pemodelan dan Studi Komparasi Sistem Active Noise Cancellation (ANC) Digital Berbasis Hybrid Subband dan Robust VSS-FxLMS pada Bising Lingkungan Nyata"
+type: software
+authors:
+  - family-names: "Faqrurozi"
+    given-names: "Fathan"
+    affiliation: "Universitas Negeri Surabaya"
+  - family-names: "Kusuma"
+    given-names: "Najwan Farhan"
+    affiliation: "Universitas Negeri Surabaya"
+  - family-names: "Pratama"
+    given-names: "Muhammad Irfan"
+    affiliation: "Universitas Negeri Surabaya"
+date-released: "2026-12-13"
+repository-code: "https://github.com/ZeroCraft12/Pemrosesan-Sinyal-Digital_Pemodelan-Studi-Komparasi-Sistem-Active-Noise-Cancellation-ANC-"
+url: "https://github.com/ZeroCraft12/Pemrosesan-Sinyal-Digital_Pemodelan-Studi-Komparasi-Sistem-Active-Noise-Cancellation-ANC-"
+keywords:
+  - "active noise cancellation"
+  - "digital signal processing"
+  - "FxLMS"
+  - "subband adaptive filter"
+  - "variable step size"
+  - "acoustic impulse response"
+  - "ADC quantization"
+  - "benchmark"

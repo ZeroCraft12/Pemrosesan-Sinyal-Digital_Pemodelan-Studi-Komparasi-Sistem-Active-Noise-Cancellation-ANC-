@@ -1,20 +1,47 @@
-# Virtual environments & Python caches
+# Python, virtual environments & caches
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Jupyter
 .ipynb_checkpoints/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets, environment & local credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+*credentials*.json
 
 # Raw/extended datasets and large temporary previews (kept local, reproducible via scripts)
 data_raw/
 data/scenarios_extended/
 results/audio_preview/
 
-# Temporary & Office lock files
-*.tmp
-~$*.docx
-
-# Local video production workspace, raw video renders, and internal audit notes
+# Local production, submission bundles & internal docs
 video_studio/
 docs/video/*.mp4
 docs/AUDIT_TEMUAN_DAN_REKOMENDASI.md
+docs/study_guide/
+docs/presentation/skrip_presentasi_anc.md
+kelompok_10_Fathan Faqrurozi_2025B/
+kelompok_10_Fathan Faqrurozi_2025B.zip
+
+# Temporary & Office lock files
+*.tmp
+*.bak
+~$*

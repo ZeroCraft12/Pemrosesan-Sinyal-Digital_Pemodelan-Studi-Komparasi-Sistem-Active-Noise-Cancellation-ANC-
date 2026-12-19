@@ -1,3 +1,4 @@
+# Core DSP, audio processing, evaluation & static figures
 numpy>=1.26,<3
 scipy>=1.11
 numba>=0.60
@@ -6,14 +7,24 @@ soundfile>=0.12
 pandas>=2.1
 pystoi>=0.4
 matplotlib>=3.8
+
+# Interactive Streamlit sandbox & Plotly charts
 plotly>=5.18
 streamlit>=1.35
+
+# Dataset acquisition (experiments/download_datasets.py)
 datasets>=2.19
 huggingface_hub>=0.23
 requests>=2.31
+
+# Testing (pytest)
 pytest>=8.0
-python-docx>=1.1
+
+# Notebook execution & verification (notebooks/*.ipynb)
 nbformat>=5.10
 nbclient>=0.10
 ipykernel>=6.29
+
+# Document/logbook generator (docs/generate_logbook.py)
+python-docx>=1.1
 pypdf>=4.0
